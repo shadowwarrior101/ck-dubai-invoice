@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="robots" content="noindex"/>
+<title>Carbon King FZCO — Invoice Generator</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23111'/%3E%3Ctext x='16' y='22' font-family='Arial' font-weight='700' font-size='15' text-anchor='middle' fill='%23FDAD00'%3ECK%3C/text%3E%3C/svg%3E"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="site.css"/>
+</head>
+<body>
+<div class="auth-gate" id="authGate">
+  <div class="auth-card">
+    <span class="brand"></span>
+    <p>Sign in with your work email. We'll email you a one-time login code.</p>
+    <form id="authForm">
+      <input type="email" id="authEmail" aria-label="Email" placeholder="Your email" autocomplete="email" required/>
+      <button type="submit" id="authBtn">Email me a login code</button>
+    </form>
+    <form id="authCodeForm" hidden>
+      <input type="text" id="authCode" aria-label="Login code" inputmode="numeric" autocomplete="one-time-code" placeholder="Code from the email" required/>
+      <button type="submit" id="authCodeBtn">Log in</button>
+    </form>
+    <div class="auth-msg" id="authMsg" role="status">Checking session…</div>
+  </div>
+</div>
+
+<nav>
+  <div class="nl"><div class="nl-info"><span class="brand"></span><div class="sub" style="margin-top:5px">Invoice, Packing List &amp; Quotation Generator — Dubai</div></div></div>
+  <div class="nav-actions">
+    <button class="nav-btn" onclick="openDrafts()">&#128193; Drafts</button>
+    <button class="nav-btn" onclick="cloneDoc()" title="Keep everything on the form, with a new number and today's date">&#8662; Clone as New</button>
+    <button class="nav-btn" onclick="showRecords()">&#128203; Records</button>
+    <span class="nav-user" id="navUser"></span>
+    <button class="nav-btn" onclick="DocStore.signOut()">Sign out</button>
+  </div>
+</nav>
+<div class="nav-accent"></div>
+
+<div class="wrap">
+  <div class="doc-opts">
+    <div class="doc-type-bar" id="kindBar">
+      <button class="dt-btn active" data-kind="invoice">&#128196; Invoice</button>
+      <button class="dt-btn" data-kind="proforma">&#128221; Proforma</button>
+      <button class="dt-btn" data-kind="quotation">&#128203; Quotation</button>
+      <button class="dt-btn" data-kind="letter">&#9993; Official Letter</button>
+    </div>
+    <label class="seal-tgl" title="Untick to print a blank space for stamping and signing by hand">
+      <input type="checkbox" id="withSeal" data-f checked/> Include stamp &amp; signature
+    </label>
+  </div>
+
+  <div id="wizard">
+  <div class="prog">
+    <div class="stp on" onclick="go(0)">① Document Details</div>
+    <div class="stp" onclick="go(1)">② Buyer &amp; Ports</div>
+    <div class="stp" onclick="go(2)">③ Goods</div>
+    <div class="stp" onclick="go(3)" id="stp3">④ Packing &amp; Generate</div>
+  </div>
+
+  <!-- STEP 1 -->
+  <div id="s0">
+    <div class="card">
+      <div class="ch"><div class="ci">🧾</div><h2>Document Details</h2></div><div class="ch-accent"></div>
+      <div class="cb">
+        <div class="g4">
+          <div class="f"><label for="invNo" id="noLabel">Invoice Number <span>*</span></label><input class="mono" id="invNo" data-f/></div>
+          <div class="f"><label for="invDate">Date <span>*</span></label><input type="date" id="invDate" data-f/></div>
+          <div class="f" data-for="proforma quotation"><label for="validDays">Validity (days) <span>*</span></label>
+            <input class="mono" type="number" min="1" max="999" step="1" id="validDays" data-f value="30"/><small class="hint" id="validityNote"></small></div>
+          <div class="f"><label for="ctType">Container Type</label>
+            <input id="ctType" data-f list="ctType-options" autocomplete="off" value="FCL 40 FT."/>
+            <datalist id="ctType-options"><option value="FCL 40 FT."><option value="FCL 20 FT."><option value="FCL 40 HC FT."><option value="FCL 40 FT. X 3"><option value="LCL"></datalist></div>
+        </div>
+        <div class="g4 mt">
+          <div class="f"><label for="poNo">Purchase Order #</label><input id="poNo" data-f/></div>
+          <div class="f"><label for="poDate">PO Date</label><input type="date" id="poDate" data-f/></div>
+          <div class="f"><label for="ctNo">Contract Number</label><input id="ctNo" data-f/></div>
+          <div class="f"><label for="ctDate">Contract Date</label><input type="date" id="ctDate" data-f/></div>
+        </div>
+        <div class="g4 mt">
+          <div class="f"><label for="currency">Currency <span>*</span></label>
+            <select id="currency" data-f><option value="USD">USD — US Dollar</option><option value="AED">AED — UAE Dirham</option><option value="EUR">EUR — Euro</option><option value="GBP">GBP — Pound Sterling</option></select></div>
+          <div class="f" id="exRateField"><label for="exRate">Exchange Rate to AED</label><input class="mono" id="exRate" data-f inputmode="decimal" value="3.6725"/><small class="hint" id="exNote"></small></div>
+          <div class="f"><label for="inco">Inco Terms <span>*</span></label>
+            <input id="inco" data-f list="inco-options" placeholder="e.g. CFR JEBEL ALI" autocomplete="off"/>
+            <datalist id="inco-options"><option value="EXW "><option value="FCA "><option value="FAS "><option value="FOB "><option value="CFR "><option value="CIF "><option value="CPT "><option value="CIP "><option value="DAP "><option value="DPU "><option value="DDP "></datalist></div>
+          <div class="f"><label for="payTerms">Payment Terms</label>
+            <input id="payTerms" data-f list="payTerms-options" autocomplete="off"/>
+            <datalist id="payTerms-options">
+              <option value="50% ADVANCE, 50% UPON DRAFT BL AND OTHER DOCS"><option value="60% ADVANCE, 40% UPON BL DRAFT AND OTHER DOCS">
+              <option value="100% ADVANCE PAYMENT BEFORE SHIPMENT"><option value="100% PAYMENT AGAINST DOCUMENTS AT SIGHT">
+              <option value="IRREVOCABLE LETTER OF CREDIT AT SIGHT"><option value="LC AT 30 DAYS SIGHT"><option value="LC AT 60 DAYS SIGHT">
+              <option value="TT WITHIN 30 DAYS OF SHIPMENT"><option value="CASH AGAINST DOCUMENTS (CAD)"></datalist></div>
+        </div>
+        <div class="sl">Proforma &amp; LC details (optional, printed only if filled)</div>
+        <div class="g4">
+          <div class="f" data-for="invoice quotation"><label for="piNo">Proforma Invoice No.</label><input class="mono" id="piNo" data-f/></div>
+          <div class="f" data-for="invoice quotation"><label for="piDate">Proforma Dated</label><input type="date" id="piDate" data-f/></div>
+          <div class="f"><label for="lcNo">LC Number</label><input class="mono" id="lcNo" data-f/></div>
+          <div class="f"><label for="lcDate">LC Date</label><input type="date" id="lcDate" data-f/></div>
+          <div class="f s2"><label for="lcBank">LC Issuing Bank</label><input id="lcBank" data-f/></div>
+        </div>
+        <div class="sl">Bank details</div>
+        <div class="f" style="max-width:340px;margin-bottom:12px"><label for="bankShow">Accounts to print</label>
+          <select id="bankShow" data-f><option value="both">Both accounts (USD and AED)</option><option value="USD">USD account only</option><option value="AED">AED account only</option><option value="none">Don't print bank details</option></select></div>
+        <div class="bank-grid" id="bankPreview"></div>
+      </div>
+    </div>
+    <div class="br"><span></span><button class="btn bp" onclick="go(1)">Next: Buyer &amp; Ports →</button></div>
+  </div>
+
+  <!-- STEP 2 -->
+  <div id="s1" hidden>
+    <div class="card">
+      <div class="ch"><div class="ci">🚢</div><h2>Buyer, Consignee &amp; Ports</h2></div><div class="ch-accent"></div>
+      <div class="cb">
+        <div class="ab-panel">
+          <h4>Address Book</h4>
+          <div class="ab-row"><select id="abSelect" class="ab-select" aria-label="Saved buyers"></select>
+            <button class="ab-btn load" onclick="loadAddress()">Load</button><button class="ab-btn del" onclick="deleteAddress()">Delete</button></div>
+          <div class="ab-row"><input id="abLabel" class="ab-name-input" aria-label="Name for this buyer" placeholder="Name to save this buyer under"/><button class="ab-btn save" onclick="saveAddress()">Save Current Buyer</button></div>
+        </div>
+        <div class="sl">Bill to</div>
+        <div class="g2">
+          <div class="f"><label for="buyerName">Company Name <span>*</span></label><input id="buyerName" data-f data-ab/></div>
+          <div class="f"><label for="buyerAddr">Address</label><textarea id="buyerAddr" data-f data-ab></textarea></div>
+        </div>
+        <div class="g4 mt">
+          <div class="f"><label for="buyerCountry">Country</label><input id="buyerCountry" data-f data-ab placeholder="If not in the address"/></div>
+          <div class="f"><label for="buyerAttn">Contact Person</label><input id="buyerAttn" data-f data-ab/></div>
+          <div class="f"><label for="buyerPhone">Phone</label><textarea id="buyerPhone" data-f data-ab style="min-height:42px" rows="1"></textarea></div>
+          <div class="f"><label for="buyerEmail">Email</label><input id="buyerEmail" type="email" data-f data-ab/></div>
+        </div>
+        <div class="g3 mt">
+          <div class="f"><label for="taxLabel">Tax Number Type</label>
+            <select id="taxLabel" data-f data-ab><option>TRN NO</option><option>EGYPTIAN IMPORTER TAX ID</option><option>TAX ID</option><option>VAT NO</option></select></div>
+          <div class="f"><label for="buyerTax">Tax Number</label><input class="mono" id="buyerTax" data-f data-ab/></div>
+          <div class="f"><label for="agent">Agent / Distributor</label><input id="agent" data-f data-ab placeholder="Optional"/></div>
+        </div>
+        <label class="chk"><input type="checkbox" id="egypt" data-f data-ab/> Shipment to Egypt (NAFEZA)</label>
+        <div class="g2" id="egyptRow" hidden>
+          <div class="f"><label for="acidNo">ACID Number</label><input class="mono" id="acidNo" data-f/><small class="hint">Prints with a blank space until you have it.</small></div>
+          <div class="f"><label for="exporterCountry">Foreign Exporter Country</label><input id="exporterCountry" data-f/></div>
+        </div>
+        <div class="sl">Consignee &amp; notify party</div>
+        <div class="g3">
+          <div class="f"><label for="consigneeType">Consignee</label>
+            <select id="consigneeType" data-f data-ab><option value="same">Same as Bill To</option><option value="order">To The Order</option><option value="named">Another company</option></select></div>
+          <div class="f" id="consigneeField" hidden><label for="consignee">Consignee Name &amp; Address</label><textarea id="consignee" data-f data-ab></textarea></div>
+          <div class="f"><label for="notify">Notify Party</label><textarea id="notify" data-f data-ab placeholder="Optional: name and address"></textarea></div>
+        </div>
+        <div class="sl">Origin &amp; ports</div>
+        <div class="g3">
+          <div class="f"><label for="coo">Country of Origin of Goods</label><input id="coo" data-f placeholder="e.g. VIETNAM"/></div>
+          <div class="f"><label>Port of Loading</label>
+            <button type="button" class="port-trigger placeholder-text" id="pol-trigger" data-port="pol">Search ports…</button><input type="hidden" id="pol" data-f data-ab/>
+            <input id="polManual" data-f data-ab aria-label="Port of loading, typed" placeholder="Or type a port"/></div>
+          <div class="f"><label>Port of Discharge <span>*</span></label>
+            <button type="button" class="port-trigger placeholder-text" id="pod-trigger" data-port="pod">Search ports…</button><input type="hidden" id="pod" data-f data-ab/>
+            <input id="podManual" data-f data-ab aria-label="Port of discharge, typed" placeholder="Or type a port"/></div>
+        </div>
+      </div>
+    </div>
+    <div class="br"><button class="btn bs" onclick="go(0)">← Back</button><button class="btn bp" onclick="go(2)">Next: Goods →</button></div>
+  </div>
+
+  <!-- STEP 3 -->
+  <div id="s2" hidden>
+    <div class="card">
+      <div class="ch"><div class="ci">📦</div><h2>Goods &amp; Charges</h2></div><div class="ch-accent"></div>
+      <div class="cb">
+        <div style="overflow-x:auto"><table class="gt"><thead><tr>
+          <th style="width:26px">#</th><th style="min-width:200px">Description</th><th style="width:100px">HS Code</th><th style="min-width:130px">Unit</th><th style="width:90px">Qty</th><th style="width:110px">Rate (<span class="cur"></span>)</th><th style="width:130px;text-align:right">Amount</th><th style="width:32px"></th>
+        </tr></thead><tbody id="goodsBody"></tbody></table></div>
+        <datalist id="unit-options"><option value="METRIC TONNES"><option value="MT"><option value="KGS"><option value="BAGS"></datalist>
+        <button class="add-btn" onclick="addGoods()">＋ Add Item</button>
+        <div class="two"><button class="add-btn" onclick="addCharge('FREIGHT')">＋ Add Freight / Charge</button><button class="add-btn" onclick="addCharge('ACID CHARGES')">＋ Add ACID Charges</button></div>
+        <div class="gtotal"><span class="gtotal-label">TOTAL (<span class="cur"></span>)<span id="aedLine"></span></span><span id="grandTotal" class="gtotal-val"></span></div>
+        <div class="g2 mt">
+          <div class="f"><label for="packaging">Packaging</label><textarea id="packaging" data-f placeholder="e.g. 25 KG PP LAMINATED BAGS WITHOUT PALLETS"></textarea></div>
+          <div class="f"><label for="tolerance">Tolerance</label><input id="tolerance" data-f value="+/- 5%"/></div>
+        </div>
+      </div>
+    </div>
+    <div class="br"><button class="btn bs" onclick="go(1)">← Back</button><button class="btn bp" onclick="go(3)">Next →</button></div>
+  </div>
+
+  <!-- STEP 4 -->
+  <div id="s3" hidden>
+    <div class="card" data-for="invoice">
+      <div class="ch"><div class="ci">📋</div><h2>Packing List</h2></div><div class="ch-accent"></div>
+      <div class="cb">
+        <div style="overflow-x:auto"><table class="gt"><thead><tr>
+          <th style="width:26px">#</th><th style="min-width:180px">Description</th><th style="width:100px">HS Code</th><th style="width:90px">Kg per bag</th><th style="width:80px">Count</th><th style="width:100px">Type</th><th style="width:110px;text-align:right">Net (kg)</th><th style="width:110px">Gross (kg)</th><th style="width:32px"></th>
+        </tr></thead><tbody id="packBody"></tbody></table></div>
+        <div class="two"><button class="add-btn" onclick="addPack()">＋ Add Bag Size</button><button class="add-btn" onclick="packFromGoods()">↺ Start from Goods List</button></div>
+        <p class="hint mt" id="packNote" role="status"></p>
+        <div class="g2 mt">
+          <div class="f"><label for="marking">Marking</label><input id="marking" data-f placeholder="Optional, e.g. CK 1-18"/></div>
+          <div class="f"><label for="packTolerance">Packing List Tolerance</label><input id="packTolerance" data-f value="10%"/></div>
+        </div>
+      </div>
+    </div>
+    <div class="card" data-for="proforma quotation">
+      <div class="ch"><div class="ci">📄</div><h2>Weights, Lead Time &amp; Freight</h2></div><div class="ch-accent"></div>
+      <div class="cb">
+        <div class="g4">
+          <div class="f"><label for="wtUnit">Weight Unit</label><select id="wtUnit" data-f><option>KGS</option><option>MT</option><option>LBS</option></select></div>
+          <div class="f"><label for="grossWt">Gross Weight</label><input class="mono" id="grossWt" data-f placeholder="e.g. 84,672.00"/></div>
+          <div class="f"><label for="netWt">Net Weight</label><input class="mono" id="netWt" data-f placeholder="e.g. 84,000.00"/></div>
+          <div class="f"><label for="leadTime">Production Lead Time</label><input id="leadTime" data-f placeholder="e.g. 35-40 DAYS"/></div>
+        </div>
+        <div class="g4 mt">
+          <div class="f"><label for="ofCarrier">Freight Carrier</label><input id="ofCarrier" data-f placeholder="Optional"/></div>
+          <div class="f"><label for="ofRate">Freight Rate</label><input id="ofRate" data-f placeholder="Optional"/></div>
+          <div class="f"><label for="ofTransit">Transit Time</label><input id="ofTransit" data-f placeholder="Optional"/></div>
+          <div class="f"><label for="freightNote">Ocean Freight Note</label><textarea id="freightNote" data-f>OCEAN FREIGHT : SUBJECT TO AVAILABILITY AND APPLIED AT ACTUAL ADDITIONAL</textarea></div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="ch"><div class="ci">✅</div><h2>Summary</h2></div><div class="ch-accent"></div>
+      <div class="cb"><div class="sg" id="summaryGrid"></div>
+        <div class="grand-box"><div><div style="font-size:.83rem;opacity:.8" id="summNo"></div><div class="grand-amt" id="summTotal"></div></div><div id="summAed" style="text-align:right"></div></div></div>
+    </div>
+    <div class="br">
+      <button class="btn bs" onclick="go(2)">← Back</button>
+      <button class="btn bs" onclick="showPreview()">👁 Preview</button>
+      <button class="btn bs" onclick="openEmail()">&#9993; Email Draft</button>
+      <button class="btn bs" data-for="invoice proforma" onclick="openReceipt()">🧾 Payment Receipt</button>
+      <button class="btn bg" id="genBtn" onclick="makePDF()"></button>
+    </div>
+  </div>
+  </div>
+
+  <!-- LETTER -->
+  <div id="letterSection" hidden>
+    <div class="card">
+      <div class="ch"><div class="ci">&#9993;</div><h2>Official Letter</h2></div><div class="ch-accent"></div>
+      <div class="cb">
+        <div class="g2">
+          <div class="f"><label for="ltrRef">Reference No <span>*</span></label><input class="mono" id="ltrRef" data-l/></div>
+          <div class="f"><label for="ltrDate">Date <span>*</span></label><input type="date" id="ltrDate" data-l/></div>
+          <div class="f"><label for="ltrTo">To (Name &amp; Address) <span>*</span></label><textarea id="ltrTo" rows="4" data-l></textarea></div>
+          <div class="f"><label for="ltrSubject">Subject <span>*</span></label><input id="ltrSubject" data-l/></div>
+        </div>
+        <div class="f mt"><label id="ltrBodyLabel">Letter <span>*</span></label>
+          <div class="rte-wrap"><div class="rte-tb">
+            <button type="button" class="rte-btn" data-cmd="bold" title="Bold"><b>B</b></button>
+            <button type="button" class="rte-btn" data-cmd="italic" title="Italic"><i>I</i></button>
+            <button type="button" class="rte-btn" data-cmd="underline" title="Underline"><u>U</u></button><div class="rte-sep"></div>
+            <select class="rte-sel" id="rteSize" title="Font size"><option value="">Size</option><option>9</option><option>10</option><option>11</option><option>12</option><option>14</option></select>
+            <input type="color" class="rte-color" id="rteColor" value="#000000" title="Text colour"/><div class="rte-sep"></div>
+            <button type="button" class="rte-btn" data-cmd="justifyLeft" title="Align left">&#8676;</button>
+            <button type="button" class="rte-btn" data-cmd="justifyFull" title="Justify">&#8596;</button></div>
+            <div id="ltrBody" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="ltrBodyLabel" class="rte-editor"></div></div></div>
+      </div>
+    </div>
+    <div class="br"><button class="btn bs" onclick="showPreview()">&#128065; Preview Letter</button><button class="btn bg" onclick="makePDF()">&#8659; Download Letter (PDF)</button></div>
+  </div>
+</div>
+
+<div class="port-dropdown" id="portDropdown"><div class="port-search-wrap"><input type="text" id="portSearch" aria-label="Search ports" placeholder="Port name, code or country…" autocomplete="off"/></div><div class="port-list" id="portList"></div></div>
+<div class="toast" id="toast" role="status"><span id="tIco"></span><span id="tMsg"></span></div>
+
+<div class="modal-overlay" id="draftModal"><div class="modal-box">
+  <div class="modal-head"><h3>&#128193; Saved Drafts</h3><button class="modal-close" aria-label="Close" data-close>&#10005;</button></div>
+  <div class="modal-body"><p class="hint" style="margin-bottom:12px">Drafts and the address book are kept in this browser only. Finished documents are in Records, on every device.</p>
+    <div class="ab-row" style="margin-bottom:16px"><input id="draftName" class="ab-name-input" aria-label="Draft name" placeholder="Draft name"/><button class="ab-btn save" onclick="saveDraft()">Save Current</button></div><div id="draftList"></div></div></div></div>
+
+<div class="modal-overlay" id="emailModal"><div class="modal-box">
+  <div class="modal-head"><h3>&#9993; Email Draft</h3><button class="modal-close" aria-label="Close" data-close>&#10005;</button></div>
+  <div class="modal-body"><div class="info-box">The document opens first. Save it as a PDF, then click "Open Gmail draft" there and attach it.</div>
+    <div class="email-field"><label for="emailTo">To</label><input id="emailTo" type="email"/></div>
+    <div class="email-field"><label for="emailSubject">Subject</label><input id="emailSubject"/></div>
+    <div class="email-field"><label for="emailBody">Body</label><textarea id="emailBody"></textarea></div>
+    <div style="display:flex;gap:10px;justify-content:flex-end"><button class="ab-btn load" onclick="copyEmail()">&#128203; Copy Body</button><button class="ab-btn save" onclick="sendEmail()">&#10003; Open Document &amp; Gmail</button></div></div></div></div>
+
+<div class="modal-overlay" id="receiptModal"><div class="modal-box">
+  <div class="modal-head"><h3>🧾 Payment Receipt</h3><button class="modal-close" aria-label="Close" data-close>&#10005;</button></div>
+  <div class="modal-body"><div class="g2">
+    <div class="email-field"><label for="rcDate">Date received</label><input id="rcDate" type="date"/></div>
+    <div class="email-field"><label for="rcRef">Payment reference</label><input id="rcRef" placeholder="Optional"/></div>
+    <div class="email-field"><label for="rcAmount">Amount received (<span class="cur"></span>)</label><input id="rcAmount" class="mono" inputmode="decimal"/></div>
+    <div class="email-field"><label for="rcEarlier">Received earlier (<span class="cur"></span>)</label><input id="rcEarlier" class="mono" inputmode="decimal" placeholder="0.00"/></div></div>
+    <p class="hint" id="rcNote" style="margin-bottom:14px"></p>
+    <div style="display:flex;justify-content:flex-end"><button class="ab-btn save" onclick="makeReceipt()">&#8659; Download Receipt (PDF)</button></div></div></div></div>
+
+<div class="rec-modal" id="recModal"><div class="rec-box">
+  <div class="rec-header"><h3>&#128203; Records</h3><button class="preview-close" aria-label="Close" data-close>&#10005;</button></div>
+  <div class="rec-body" id="recBody"></div>
+  <div class="rec-footer"><span class="rec-count" id="recCount"></span><div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="ab-btn load" onclick="exportCSV()">&#8595; CSV</button><button class="ab-btn save" onclick="exportExcel()">&#8595; Excel</button><button class="ab-btn del" onclick="clearMine()">Delete All Mine</button></div></div></div></div>
+
+<div class="preview-modal" id="previewModal"><div class="preview-box">
+  <div class="preview-header"><h3>Preview</h3><button class="preview-close" aria-label="Close" data-close>&#10005;</button></div>
+  <iframe class="preview-iframe" id="previewFrame" title="Document preview"></iframe>
+  <div class="preview-footer"><button class="btn bs" data-close>Close</button><button class="btn bg" onclick="closeModals();makePDF()">⬇ Download</button></div></div></div>
+
+<script src="vendor/supabase-2.45.4.js"></script>
+<script src="vendor/xlsx-0.18.5.full.min.js" defer></script>
+<script src="js/config.js"></script>
+<script src="js/doc-store.js"></script>
+<script src="js/amount-words.js"></script>
+<script src="js/doc-logic.js"></script>
+<script src="js/ports.js"></script>
+<script src="js/wordmark.js"></script>
+<script src="js/documents.js"></script>
+<script src="js/rich-text.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

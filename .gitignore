@@ -1,0 +1,5 @@
+# Bank details, stamp, signature and login emails: they live in the database, never in git.
+private/
+node_modules/
+.DS_Store
+supabase/.temp/
