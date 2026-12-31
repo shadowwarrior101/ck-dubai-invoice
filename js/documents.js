@@ -147,7 +147,12 @@ document.fonts?Promise.race([document.fonts.ready,new Promise(function(r){setTim
       + line("PORT OF LOADING", up(d.polText))
       + line("PORT OF DISCHARGE", up(d.podText))
       + line(po ? "DELIVERY TERMS" : "INCO TERMS", up(d.inco));
-    return `<div class="info"><div class="box">${po ? `<div class="bar">EXPORTER</div><div class="in own"><b class="nm">${CO}</b>${ADDRESS}</div>` : ""}<div class="bar${po ? " mid" : ""}">BILL TO</div><div class="in">${left}</div>${end.length ? `<div class="end">${end.join("<br>")}</div>` : ""}</div>`
+    // On a purchase order the other party sells to us: they are the exporter.
+    const box = `<div class="in">${left}</div>${end.length ? `<div class="end">${end.join("<br>")}</div>` : ""}`;
+    const party = po
+      ? `<div class="bar">EXPORTER</div>${box}<div class="bar mid">BILL TO</div><div class="in own"><b class="nm">${CO}</b>${ADDRESS}<br>${LICENSE}</div>`
+      : `<div class="bar">BILL TO</div>${box}`;
+    return `<div class="info"><div class="box">${party}</div>`
       + `<div class="box"><div class="bar">${numLabel} : ${up(d.invNo)}</div><div class="in">${right}</div>`
       + (d.payTerms.trim() ? `<div class="end">PAYMENT TERMS : ${up(d.payTerms)}</div>` : "") + `</div></div>`;
   }
