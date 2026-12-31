@@ -121,7 +121,7 @@ document.fonts?Promise.race([document.fonts.ready,new Promise(function(r){setTim
     const line = (k, v) => v ? `<div class="kv">${k} : ${v}</div>` : "";
     const dated = (no, iso) => up(no) + (no && iso ? ", DT: " + iso.split("-").reverse().join("/") : "");
     const po = kind === "purchase", egypt = d.egypt && !po;
-    const numLabel = kind === "quotation" ? "QUOTATION NUMBER" : po ? "ORDER NUMBER" : "INVOICE NUMBER";
+    const numLabel = kind === "quotation" ? "QUOTATION NUMBER" : po ? "PURCHASE ORDER NUMBER" : "INVOICE NUMBER";
     let left = `<b class="nm">${up(d.buyerName)}</b>${nl(d.buyerAddr)}`;
     if (d.buyerCountry.trim()) left += `<br>${up(d.buyerCountry)}`;
     if (po && d.buyerLicense.trim()) left += `<br>LICENSE NUMBER - ${up(d.buyerLicense)}`;

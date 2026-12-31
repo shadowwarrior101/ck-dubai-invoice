@@ -60,7 +60,7 @@ function setKind(k) {
   fields("[data-for]").forEach(el => { el.hidden = !el.dataset.for.split(" ").includes(k); });
   // Wording that differs on a purchase order.
   fields("[data-po]").forEach(el => { el.dataset.other ??= el.textContent; el.textContent = k === "purchase" ? el.dataset.po : el.dataset.other; });
-  $("noLabel").firstChild.textContent = k === "quotation" ? "Quotation Number " : k === "purchase" ? "Order Number " : k === "proforma" ? "Proforma Number " : "Invoice Number ";
+  $("noLabel").firstChild.textContent = k === "quotation" ? "Quotation Number " : k === "purchase" ? "Purchase Order Number " : k === "proforma" ? "Proforma Number " : "Invoice Number ";
   $("stp3").textContent = k === "invoice" ? "④ Packing & Generate" : "④ Weights & Generate";
   $("genBtn").textContent = genLabel();
   suggestNumber(); refresh();
