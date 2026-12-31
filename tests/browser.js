@@ -166,7 +166,7 @@ const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/htm
   await set({ ctType: "FCL 40 HC.", inco: "FOB LOADED IN CONTAINER", payTerms: "100% TT ADVANCE" }); await p.evaluate(() => go(1));
   ok(!await p.locator("#egypt").isVisible() && !await p.locator("#notify").isVisible(), "Egypt and notify party are hidden");
   await p.evaluate(() => go(2)); ok(/supplier/.test(await toast()), "supplier is required");
-  await set({ buyerName: "Sample Supplier Co., Ltd", buyerAddr: "1 Example Road, Hanoi City,\nVietnam", buyerPhone: "+84 000 000000", coo: "VIETNAM", polManual: "CAT LAI, HO CHI MINH PORT, VN" });
+  await set({ buyerName: "Sample Supplier Co., Ltd", buyerAddr: "1 Example Road, Hanoi City,\nVietnam", buyerPhone: "+84 000 000000", buyerLicense: "sup-777", coo: "VIETNAM", polManual: "CAT LAI, HO CHI MINH PORT, VN" });
   await p.screenshot({ path: path.join(OUT, "po2.png"), fullPage: true });
   await cell("goods", 0, "desc", "ACTIVATED CARBON FOR INDUSTRIAL USE; NOT FOR USE IN FOOD PRODUCTS\nSIZE 6 X 12 US MESH"); await cell("goods", 0, "qty", "336"); await cell("goods", 0, "rate", "3600");
   await set({ tolerance: "10%", packaging: "25KGS BAGS WITHOUT PALLETS", schedule: "3 CONTAINERS EVERY MONTH IN 4 MONTHS", grossWt: "336,000", netWt: "338,688" });
@@ -174,12 +174,12 @@ const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/htm
   await set({ grossWt: "338,688", netWt: "336,000" }); ok(!await p.locator("#wtNote").textContent(), "flag clears"); await p.screenshot({ path: path.join(OUT, "po4.png"), fullPage: true });
   let d = await gen("purchase"); ok(d.pages === 1, "purchase order is 1 page");
   has(d, "PURCHASE ORDER", "INVOICE NUMBER : CKFZCO/PO/1121/26-27", "21ST NOVEMBER, 2026", "DELIVERY TERMS : FOB LOADED IN CONTAINER", "$ 1,209,600.00", "DELIVERY SCHEDULE : 3 CONTAINERS", "TERMS AND CONDITIONS", "120 days Quality Warranty", "GROSS WEIGHT : 338,688 KGS");
-  ok(/EXPORTER<.*SAMPLE SUPPLIER.*BILL TO<.*CARBON KING FZCO.*LICENSE NUMBER - 51006.*INVOICE NUMBER/s.test(d.html), "supplier is the exporter; Carbon King, with its license, is billed");
+  ok(/EXPORTER<.*SAMPLE SUPPLIER.*LICENSE NUMBER - SUP-777.*BILL TO<.*CARBON KING FZCO.*LICENSE NUMBER - 51006.*INVOICE NUMBER/s.test(d.html), "supplier is the exporter; Carbon King, with its license, is billed");
   ok(!/LEFTOVER|PURCHASE ORDER #|BENEFICIARY|IBAN|EXCHANGE|TOTAL IN AED|VALIDITY|SUB TOTAL|EGYPTIAN/.test(d.text), "no PO # line, bank details, AED total or leftovers");
   await p.evaluate(() => cloneDoc()); await set({ invDate: "2026-11-21" }); await p.waitForFunction(() => document.getElementById("invNo").value === "CKFZCO/PO/1121-2/26-27"); ok(true, "second order on one day gets 1121-2");
   await p.evaluate(() => { addCharge("OCEAN FREIGHT"); }); await cell("goods", 1, "amount", "1000"); d = await gen("purchase-freight"); has(d, "SUB TOTAL", "$ 1,210,600.00");
   await p.evaluate(() => showRecords()); await p.waitForSelector(".td-type.purchase"); await p.locator(".td-load").nth(1).click(); ok(await no() === "CKFZCO/PO/1121/26-27" && await p.locator("#schedule").inputValue() !== "", "purchase order loads back");
-  await p.click("[data-kind=invoice]"); await p.waitForFunction(() => document.getElementById("invNo").value === "CKFZCO/002/26-27"); ok(await p.locator("[for=inco]").textContent() === "Inco Terms *" && await p.locator("#bankShow").isVisible(), "invoice wording and bank details come back");
+  await p.click("[data-kind=invoice]"); await p.waitForFunction(() => document.getElementById("invNo").value === "CKFZCO/002/26-27"); ok(!await p.evaluate(() => build({}).includes("SUP-777")) && await p.locator("#buyerLicense").inputValue() === "SUP-777".toLowerCase(), "supplier license is kept but not printed on an invoice"); ok(await p.locator("[for=inco]").textContent() === "Inco Terms *" && await p.locator("#bankShow").isVisible(), "invoice wording and bank details come back");
   noErrors(); }];
   if (process.env.ONLY) scenarios.splice(0, scenarios.length, scenarios[+process.env.ONLY]);
   await Promise.all(scenarios.map(f => f())); console.log("ok no console errors\nPDFs and screenshots: " + OUT);

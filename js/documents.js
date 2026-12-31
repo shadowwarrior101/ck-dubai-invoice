@@ -124,6 +124,7 @@ document.fonts?Promise.race([document.fonts.ready,new Promise(function(r){setTim
     const numLabel = kind === "quotation" ? "QUOTATION NUMBER" : "INVOICE NUMBER";
     let left = `<b class="nm">${up(d.buyerName)}</b>${nl(d.buyerAddr)}`;
     if (d.buyerCountry.trim()) left += `<br>${up(d.buyerCountry)}`;
+    if (po && d.buyerLicense.trim()) left += `<br>LICENSE NUMBER - ${up(d.buyerLicense)}`;
     if (d.buyerAttn.trim()) left += `<br>ATTN: ${up(d.buyerAttn)}`;
     if (d.buyerPhone.trim()) left += `<br>TEL: ${nl(d.buyerPhone)}`;
     if (d.buyerEmail.trim()) left += `<br>EMAIL: ${esc(d.buyerEmail.trim())}`;
