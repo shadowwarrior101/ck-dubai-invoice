@@ -2,8 +2,9 @@
 // out rather than typed. Loaded as a plain <script> and by the node tests.
 (function (root) {
   const PREFIX = { invoice: "CKFZCO/", proforma: "CKFZCO/PI/", quotation: "CKFZCO/QT/", purchase: "CKFZCO/PO/" };
-  // Numbers issued by hand before this site existed: carry on after them.
-  const FIRST_SEQ = { "invoice|26-27": 2, "proforma|26-27": 1126 };
+  // Invoices issued by hand before this site existed: carry on after them.
+  const FIRST_SEQ = { "invoice|26-27": 2 };
+  const BY_DATE = ["proforma", "purchase"];
 
   function num(s) { return parseFloat(String(s == null ? "" : s).replace(/,/g, "")) || 0; }
   function round2(n) { return Math.round((n + Number.EPSILON) * 100) / 100; }
@@ -26,14 +27,15 @@
     return PREFIX[series] + String(seq).padStart(3, "0") + "/" + year;
   }
 
-  // Purchase orders are numbered by date: 21 Nov 2026 -> CKFZCO/PO/1121/26-27.
+  // Proformas and purchase orders are numbered by date:
+  // 21 Nov 2026 -> CKFZCO/PO/1121/26-27.
   // A second one that day gets 1121-2. used: numbers already recorded.
-  function purchaseNumber(isoDate, used) {
+  function dateNumber(series, isoDate, used) {
     const year = yearLabel(isoDate);
     if (!year) return "";
     const day = isoDate.slice(5, 7) + isoDate.slice(8, 10);
     for (let n = 1; ; n++) {
-      const no = PREFIX.purchase + day + (n > 1 ? "-" + n : "") + "/" + year;
+      const no = PREFIX[series] + day + (n > 1 ? "-" + n : "") + "/" + year;
       if (!used.includes(no)) return no;
     }
   }
@@ -108,7 +110,7 @@
     return text + ", UNTIL " + longDate(new Date(Date.UTC(+m[1], +m[2] - 1, +m[3] + +s)).toISOString().slice(0, 10));
   }
 
-  const api = { PREFIX, num, round2, money, qty, yearLabel, nextNumber, purchaseNumber, isCharge, goodsQty, lineAmount,
+  const api = { PREFIX, num, round2, money, qty, yearLabel, nextNumber, dateNumber, BY_DATE, isCharge, goodsQty, lineAmount,
     linesTotal, unitName, rateUnit, qtyTotals, goodsKg, aedTotal, packNet, packTotals, longDate, validityText };
   root.Logic = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
