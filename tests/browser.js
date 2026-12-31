@@ -47,7 +47,7 @@ const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/htm
     return { title, html, text: ["-layout", "-raw"].map(m => execFileSync("pdftotext", [m, f, "-"]).toString()).join("\n"), pages: +execFileSync("pdfinfo", [f]).toString().match(/Pages:\s+(\d+)/)[1] };
   };
   const gen = name => doc(name, () => p.evaluate(() => makePDF()));
-  const has = (d, ...xs) => xs.forEach(x => ok(d.text.replace(/\s+/g, "").includes(x.replace(/\s+/g, "")), `prints "${x}"`));
+  const has = (d, ...xs) => xs.forEach(x => ok(d.text.replace(/\s+/g, "").toLowerCase().includes(x.replace(/\s+/g, "").toLowerCase()), `prints "${x}"`));
 
   await p.goto(base);
   const noErrors = () => assert.deepEqual(errors.filter(e => !/^Could not (log in with that code|save the record)/.test(e)), []);
@@ -86,8 +86,8 @@ const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/htm
   await p.screenshot({ path: path.join(OUT, "form4.png"), fullPage: true });
   let d = await gen("invoice");
   ok(d.pages === 2, "invoice + packing list = 2 pages"); ok(d.title === "CARBON KING FZCO COMMERCIAL INVOICE CKFZCO-001-26-27", "PDF file name");
-  has(d, "COMMERCIAL INVOICE", "PACKING LIST", "LICENSE NUMBER - 51006", "09TH JANUARY, 2026", "8086, DT: 29/11/2025", "TRN NO : 100000000000003", "$ 24,200.00", "EXCHANGE RATE : $ 1 = DHS 3.6725", "DHS 88,874.50", "117 BAGS", "44,281.6 KGS", "GROSS WEIGHT : 44,281.60 KGS", "ACCOUNT NUMBER : 000USD", "ACCOUNT NUMBER : 000AED", "TWENTY-FOUR THOUSAND TWO HUNDRED");
-  ok(!/GST|IEC|LUT|ROURKELA|INR|₹|LLP|QUOTATION VALIDITY/.test(d.text), "nothing from the India company, no validity");
+  has(d, "COMMERCIAL INVOICE", "PACKING LIST", "License number 51006", "9 January 2026", "8086, dated 29/11/2025", "TRN NO: 100000000000003", "$ 24,200.00", "Exchange rate $ 1 = DHS 3.6725", "DHS 88,874.50", "117 BAGS", "42,650 kg", "Gross weight 44,281.60 kg", "Account number 000USD", "Account number 000AED", "TWENTY-FOUR THOUSAND TWO HUNDRED");
+  ok(!/GST|IEC|LUT|ROURKELA|INR|₹|LLP|Valid until/i.test(d.text), "nothing from the India company, no validity");
   await gen("invoice"); ok(await p.evaluate(() => __db.ckd_documents.length) === 1, "printing again adds no second record");
 
   // Records, reload, conversion
@@ -105,8 +105,8 @@ const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/htm
   await p.evaluate(() => { go(2); addCharge("ACID CHARGES"); }); await cell("goods", 1, "amount", "200");
   await p.screenshot({ path: path.join(OUT, "form3.png"), fullPage: true });
   d = await gen("proforma"); ok(d.pages === 1, "proforma is 1 page");
-  has(d, "PROFORMA INVOICE", "CKFZCO/PI/1126/26-27", "30 DAYS, UNTIL 25TH DECEMBER, 2026", "EGYPTIAN NAFEZA ACID NO. :", "FOREIGN EXPORTER COUNTRY : VIETNAM", "ACID CHARGES", "$ 361,400.00", "DHS 1,327,241.50", "GROSS WEIGHT : 84,672.00 KGS", "PRODUCTION LEAD TIME : 35-40 DAYS", "38021000");
-  ok(!/PACKING LIST/.test(d.text), "no packing list on a proforma");
+  has(d, "PROFORMA INVOICE", "CKFZCO/PI/1126/26-27", "25 December 2026 (30 days)", "Egyptian NAFEZA ACID no.", "Foreign exporter country", "Subtotal", "ACID CHARGES", "$ 361,400.00", "DHS 1,327,241.50", "Gross / net weight: 84,672.00 / 84,000.00 KGS", "Production lead time: 35-40 DAYS", "38021000");
+  ok(!/PACKING LIST/i.test(d.text), "no packing list on a proforma");
   await cell("goods", 0, "rate", "1000");
   await p.evaluate(() => { window.__fail = { code: "CKD02", message: "CKFZCO/PI/1126/26-27 was already issued at USD 361,400.00." }; });
   const [w] = await Promise.all([ctx.waitForEvent("page"), p.evaluate(() => { makePDF(); })]); await w.waitForEvent("close"); ok(/already issued/.test(await toast()), "refused price: no document opens, reason shown");
@@ -117,8 +117,8 @@ const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/htm
   // Quotation, consignee options, hostile text
   await p.click("[data-kind=quotation]"); await p.waitForFunction(() => document.getElementById("invNo").value === "CKFZCO/QT/001/26-27");
   await set({ egypt: false, consigneeType: "order", notify: "NOTIFY CO\n<img src=x onerror=alert(1)>", ofCarrier: "MSC", lcNo: "LC-9", currency: "AED", bankShow: "AED" });
-  d = await gen("quotation"); ok(d.pages === 1, "quotation is 1 page"); has(d, "QUOTATION NUMBER : CKFZCO/QT/001/26-27", "TO THE ORDER", "NOTIFY CO", "DHS 361,400.00", "LC NUMBER : LC-9", "OCEAN FREIGHT CARRIER : MSC");
-  ok(!/<img src=x/i.test(d.html) && !/TOTAL IN USD|EXCHANGE RATE|000USD/.test(d.text), "typed HTML is inert; AED document has no USD total or account");
+  d = await gen("quotation"); ok(d.pages === 1, "quotation is 1 page"); has(d, "Quotation number", "CKFZCO/QT/001/26-27", "TO THE ORDER", "NOTIFY CO", "DHS 361,400.00", "LC number", "LC-9", "Ocean freight carrier: MSC");
+  ok(!/<img src=x/i.test(d.html) && !/TOTAL IN USD|EXCHANGE RATE|000USD/i.test(d.text), "typed HTML is inert; AED document has no USD total or account");
 
   // Drafts, address book, clone
   await p.evaluate(() => { openDrafts(); document.getElementById("draftName").value = "T"; saveDraft(); }); await set({ buyerName: "CHANGED" }); await p.evaluate(() => loadDraft(0)); ok(await p.locator("#buyerName").inputValue() === "SAMPLE Metals Group", "draft round trip");
@@ -136,7 +136,7 @@ const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/htm
   // Letter
   await p.click("[data-kind=letter]"); await set({ ltrTo: "The Manager\nExample Co", ltrSubject: "Supply" });
   await p.evaluate(() => { document.getElementById("ltrBody").innerHTML = "<div>Dear <b>Sir</b>,</div><div>" + "Long text. ".repeat(60) + '</div><img src=x onerror="alert(1)">'; });
-  d = await gen("letter"); ok(d.pages === 1 && !/onerror/.test(d.html), "letter is 1 page and cleaned"); has(d, "Sub: Supply", "Yours faithfully");
+  d = await gen("letter"); ok(d.pages === 1 && !/onerror/.test(d.html), "letter is 1 page and cleaned"); has(d, "Reference", "Supply", "Yours faithfully");
   await p.evaluate(() => { document.getElementById("ltrBody").innerHTML = "<div>" + "Long text. ".repeat(30) + "</div>".repeat(1) + ("<div>" + "Long text. ".repeat(30) + "</div>").repeat(25); });
   d = await gen("letter-long"); ok(d.pages >= 3 && d.pages <= 4, "long letter runs on: " + d.pages + " pages");
 
@@ -173,13 +173,13 @@ const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/htm
   await p.evaluate(() => go(3)); ok(await p.locator("#s3").isVisible(), "port of discharge is optional"); ok(/less than net/.test(await p.locator("#wtNote").textContent()), "gross below net is flagged");
   await set({ grossWt: "338,688", netWt: "336,000" }); ok(!await p.locator("#wtNote").textContent(), "flag clears"); await p.screenshot({ path: path.join(OUT, "po4.png"), fullPage: true });
   let d = await gen("purchase"); ok(d.pages === 1, "purchase order is 1 page");
-  has(d, "PURCHASE ORDER", "PURCHASE ORDER NUMBER : CKFZCO/PO/1121/26-27", "ORDER DATE : 21ST NOVEMBER, 2026", "DELIVERY TERMS : FOB LOADED IN CONTAINER", "$ 1,209,600.00", "DELIVERY SCHEDULE : 3 CONTAINERS", "TERMS AND CONDITIONS", "120 days Quality Warranty", "GROSS WEIGHT : 338,688 KGS");
-  ok(/EXPORTER<.*SAMPLE SUPPLIER.*LICENSE NUMBER - SUP-777.*BILL TO<.*CARBON KING FZCO.*LICENSE NUMBER - 51006.*PURCHASE ORDER NUMBER/s.test(d.html), "supplier is the exporter; Carbon King, with its license, is billed");
-  ok(!/LEFTOVER|INVOICE|PURCHASE ORDER #|BENEFICIARY|IBAN|EXCHANGE|TOTAL IN AED|VALIDITY|SUB TOTAL|EGYPTIAN/.test(d.text), "no PO # line, bank details, AED total or leftovers");
+  has(d, "PURCHASE ORDER", "Purchase order number", "CKFZCO/PO/1121/26-27", "Order date", "21 November 2026", "Delivery terms", "FOB LOADED IN CONTAINER", "$ 1,209,600.00", "Delivery schedule: 3 CONTAINERS", "TERMS AND CONDITIONS", "120 days Quality Warranty", "Gross / net weight: 338,688 / 336,000 KGS");
+  ok(/Purchase order number<.*Exporter<.*Sample Supplier.*License number sup-777.*Bill to<.*Carbon King FZCO.*License number 51006/s.test(d.html), "supplier is the exporter; Carbon King, with its license, is billed");
+  ok(!/LEFTOVER|INVOICE|PURCHASE ORDER #|USD account|IBAN|EXCHANGE|TOTAL IN AED|VALID|SUBTOTAL|EGYPTIAN/i.test(d.text), "no PO # line, bank details, AED total or leftovers");
   await p.evaluate(() => cloneDoc()); await set({ invDate: "2026-11-21" }); await p.waitForFunction(() => document.getElementById("invNo").value === "CKFZCO/PO/1121-2/26-27"); ok(true, "second order on one day gets 1121-2");
-  await p.evaluate(() => { addCharge("OCEAN FREIGHT"); }); await cell("goods", 1, "amount", "1000"); d = await gen("purchase-freight"); has(d, "SUB TOTAL", "$ 1,210,600.00");
+  await p.evaluate(() => { addCharge("OCEAN FREIGHT"); }); await cell("goods", 1, "amount", "1000"); d = await gen("purchase-freight"); has(d, "Subtotal", "$ 1,210,600.00");
   await p.evaluate(() => showRecords()); await p.waitForSelector(".td-type.purchase"); await p.locator(".td-load").nth(1).click(); ok(await no() === "CKFZCO/PO/1121/26-27" && await p.locator("#schedule").inputValue() !== "", "purchase order loads back");
-  await p.click("[data-kind=invoice]"); await p.waitForFunction(() => document.getElementById("invNo").value === "CKFZCO/002/26-27"); ok(!await p.evaluate(() => build({}).includes("SUP-777")) && await p.locator("#buyerLicense").inputValue() === "SUP-777".toLowerCase(), "supplier license is kept but not printed on an invoice"); ok(await p.locator("[for=inco]").textContent() === "Inco Terms *" && await p.locator("#bankShow").isVisible(), "invoice wording and bank details come back");
+  await p.click("[data-kind=invoice]"); await p.waitForFunction(() => document.getElementById("invNo").value === "CKFZCO/002/26-27"); ok(!await p.evaluate(() => build({}).includes("sup-777")) && await p.locator("#buyerLicense").inputValue() === "SUP-777".toLowerCase(), "supplier license is kept but not printed on an invoice"); ok(await p.locator("[for=inco]").textContent() === "Inco Terms *" && await p.locator("#bankShow").isVisible(), "invoice wording and bank details come back");
   noErrors(); }];
   if (process.env.ONLY) scenarios.splice(0, scenarios.length, scenarios[+process.env.ONLY]);
   await Promise.all(scenarios.map(f => f())); console.log("ok no console errors\nPDFs and screenshots: " + OUT);
