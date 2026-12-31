@@ -121,7 +121,7 @@ document.fonts?Promise.race([document.fonts.ready,new Promise(function(r){setTim
     const line = (k, v) => v ? `<div class="kv">${k} : ${v}</div>` : "";
     const dated = (no, iso) => up(no) + (no && iso ? ", DT: " + iso.split("-").reverse().join("/") : "");
     const po = kind === "purchase", egypt = d.egypt && !po;
-    const numLabel = kind === "quotation" ? "QUOTATION NUMBER" : "INVOICE NUMBER";
+    const numLabel = kind === "quotation" ? "QUOTATION NUMBER" : po ? "ORDER NUMBER" : "INVOICE NUMBER";
     let left = `<b class="nm">${up(d.buyerName)}</b>${nl(d.buyerAddr)}`;
     if (d.buyerCountry.trim()) left += `<br>${up(d.buyerCountry)}`;
     if (po && d.buyerLicense.trim()) left += `<br>LICENSE NUMBER - ${up(d.buyerLicense)}`;
@@ -135,7 +135,7 @@ document.fonts?Promise.race([document.fonts.ready,new Promise(function(r){setTim
     const end = [];
     if (d.buyerTax.trim()) end.push(`${up(d.taxLabel)} : ${up(d.buyerTax)}`);
     if (egypt) end.push(`EGYPTIAN NAFEZA ACID NO. : ${up(d.acidNo)}`);   // printed blank while pending
-    const right = line(kind === "quotation" ? "QUOTATION DATE" : "INVOICE DATE", L.longDate(d.invDate))
+    const right = line(kind === "quotation" ? "QUOTATION DATE" : po ? "ORDER DATE" : "INVOICE DATE", L.longDate(d.invDate))
       + (kind === "invoice" || po ? "" : line("QUOTATION VALIDITY", L.validityText(d.validDays, d.invDate)))
       + (po ? "" : line("PURCHASE ORDER #", dated(d.poNo, d.poDate)))
       + line("CONTRACT NO.", dated(d.ctNo, d.ctDate))

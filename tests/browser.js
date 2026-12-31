@@ -173,9 +173,9 @@ const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/htm
   await p.evaluate(() => go(3)); ok(await p.locator("#s3").isVisible(), "port of discharge is optional"); ok(/less than net/.test(await p.locator("#wtNote").textContent()), "gross below net is flagged");
   await set({ grossWt: "338,688", netWt: "336,000" }); ok(!await p.locator("#wtNote").textContent(), "flag clears"); await p.screenshot({ path: path.join(OUT, "po4.png"), fullPage: true });
   let d = await gen("purchase"); ok(d.pages === 1, "purchase order is 1 page");
-  has(d, "PURCHASE ORDER", "INVOICE NUMBER : CKFZCO/PO/1121/26-27", "21ST NOVEMBER, 2026", "DELIVERY TERMS : FOB LOADED IN CONTAINER", "$ 1,209,600.00", "DELIVERY SCHEDULE : 3 CONTAINERS", "TERMS AND CONDITIONS", "120 days Quality Warranty", "GROSS WEIGHT : 338,688 KGS");
-  ok(/EXPORTER<.*SAMPLE SUPPLIER.*LICENSE NUMBER - SUP-777.*BILL TO<.*CARBON KING FZCO.*LICENSE NUMBER - 51006.*INVOICE NUMBER/s.test(d.html), "supplier is the exporter; Carbon King, with its license, is billed");
-  ok(!/LEFTOVER|PURCHASE ORDER #|BENEFICIARY|IBAN|EXCHANGE|TOTAL IN AED|VALIDITY|SUB TOTAL|EGYPTIAN/.test(d.text), "no PO # line, bank details, AED total or leftovers");
+  has(d, "PURCHASE ORDER", "ORDER NUMBER : CKFZCO/PO/1121/26-27", "ORDER DATE : 21ST NOVEMBER, 2026", "DELIVERY TERMS : FOB LOADED IN CONTAINER", "$ 1,209,600.00", "DELIVERY SCHEDULE : 3 CONTAINERS", "TERMS AND CONDITIONS", "120 days Quality Warranty", "GROSS WEIGHT : 338,688 KGS");
+  ok(/EXPORTER<.*SAMPLE SUPPLIER.*LICENSE NUMBER - SUP-777.*BILL TO<.*CARBON KING FZCO.*LICENSE NUMBER - 51006.*ORDER NUMBER/s.test(d.html), "supplier is the exporter; Carbon King, with its license, is billed");
+  ok(!/LEFTOVER|INVOICE|PURCHASE ORDER #|BENEFICIARY|IBAN|EXCHANGE|TOTAL IN AED|VALIDITY|SUB TOTAL|EGYPTIAN/.test(d.text), "no PO # line, bank details, AED total or leftovers");
   await p.evaluate(() => cloneDoc()); await set({ invDate: "2026-11-21" }); await p.waitForFunction(() => document.getElementById("invNo").value === "CKFZCO/PO/1121-2/26-27"); ok(true, "second order on one day gets 1121-2");
   await p.evaluate(() => { addCharge("OCEAN FREIGHT"); }); await cell("goods", 1, "amount", "1000"); d = await gen("purchase-freight"); has(d, "SUB TOTAL", "$ 1,210,600.00");
   await p.evaluate(() => showRecords()); await p.waitForSelector(".td-type.purchase"); await p.locator(".td-load").nth(1).click(); ok(await no() === "CKFZCO/PO/1121/26-27" && await p.locator("#schedule").inputValue() !== "", "purchase order loads back");
