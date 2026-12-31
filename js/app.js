@@ -198,7 +198,7 @@ async function suggestNumber(force) {
   const year = L.yearLabel(val("invDate") || todayISO()), series = kind, job = ++numberJob;
   $("invNo").value = autoNo = "";
   try {
-    const next = L.BY_DATE.includes(series) ? L.dateNumber(series, val("invDate") || todayISO(), await DocStore.numbers(series, L.PREFIX[series]))
+    const next = series === "purchase" ? L.purchaseNumber(val("invDate") || todayISO(), await DocStore.numbers(series, L.PREFIX[series]))
       : L.nextNumber(series, year, await DocStore.maxSeq(series, L.PREFIX[series], year));
     if (job !== numberJob || val("invNo")) return;            // superseded, or typed meanwhile
     $("invNo").value = autoNo = next; refresh();

@@ -98,21 +98,21 @@ const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/htm
   const { ctx, p, ok, set, cell, toast, no, doc, gen, has, noErrors } = await open();
   // Proforma from the sample PDF
   await p.waitForSelector("#authGate", { state: "hidden" }); await p.click("[data-kind=proforma]"); await set({ invDate: "2026-11-25" });
-  await p.waitForFunction(() => document.getElementById("invNo").value === "CKFZCO/PI/1125/26-27"); ok(true, "proforma number follows the date");
+  await p.waitForFunction(() => document.getElementById("invNo").value === "CKFZCO/PI/1126/26-27"); ok(true, "next proforma is 1126");
   await set({ validDays: "", inco: "FOB CAT LAI PORT, VIETNAM" }); await p.evaluate(() => go(1)); ok(/validity/.test(await toast()), "validity is required on a proforma");
   await set({ validDays: "30", ctType: "FCL 40 FT. X 3", payTerms: "50% ADVANCE, 50% UPON DRAFT BL AND OTHER DOCS", buyerName: "SAMPLE Metals Group", buyerAddr: "Address: 1 Example Square, Giza,\nEgypt", buyerAttn: "Mr. Example", buyerPhone: "01000000000\n01000000001", buyerEmail: "buyer@example.com", taxLabel: "EGYPTIAN IMPORTER TAX ID", buyerTax: "000000000", egypt: true, exporterCountry: "VIETNAM", coo: "VIETNAM", polManual: "CAT LAI PORT, VIETNAM", podManual: "EL DEKHEILA PORT, EGYPT", tolerance: "3%", packaging: "25 KG PP LAMINATED BAGS WITHOUT PALLETS", grossWt: "84,672.00", netWt: "84,000.00", leadTime: "35-40 DAYS" });
   await cell("goods", 0, "desc", "ACTIVATED CARBON FOR INDUSTRIAL USE; NOT FOR USE IN FOOD PRODUCTS\nSize : 6x12"); await cell("goods", 0, "qty", "84"); await cell("goods", 0, "rate", "4300");
   await p.evaluate(() => { go(2); addCharge("ACID CHARGES"); }); await cell("goods", 1, "amount", "200");
   await p.screenshot({ path: path.join(OUT, "form3.png"), fullPage: true });
   d = await gen("proforma"); ok(d.pages === 1, "proforma is 1 page");
-  has(d, "PROFORMA INVOICE", "CKFZCO/PI/1125/26-27", "30 DAYS, UNTIL 25TH DECEMBER, 2026", "EGYPTIAN NAFEZA ACID NO. :", "FOREIGN EXPORTER COUNTRY : VIETNAM", "ACID CHARGES", "$ 361,400.00", "DHS 1,327,241.50", "GROSS WEIGHT : 84,672.00 KGS", "PRODUCTION LEAD TIME : 35-40 DAYS", "38021000");
+  has(d, "PROFORMA INVOICE", "CKFZCO/PI/1126/26-27", "30 DAYS, UNTIL 25TH DECEMBER, 2026", "EGYPTIAN NAFEZA ACID NO. :", "FOREIGN EXPORTER COUNTRY : VIETNAM", "ACID CHARGES", "$ 361,400.00", "DHS 1,327,241.50", "GROSS WEIGHT : 84,672.00 KGS", "PRODUCTION LEAD TIME : 35-40 DAYS", "38021000");
   ok(!/PACKING LIST/.test(d.text), "no packing list on a proforma");
   await cell("goods", 0, "rate", "1000");
-  await p.evaluate(() => { window.__fail = { code: "CKD02", message: "CKFZCO/PI/1125/26-27 was already issued at USD 361,400.00." }; });
+  await p.evaluate(() => { window.__fail = { code: "CKD02", message: "CKFZCO/PI/1126/26-27 was already issued at USD 361,400.00." }; });
   const [w] = await Promise.all([ctx.waitForEvent("page"), p.evaluate(() => { makePDF(); })]); await w.waitForEvent("close"); ok(/already issued/.test(await toast()), "refused price: no document opens, reason shown");
   await p.evaluate(() => { window.__fail = null; showRecords(); }); await p.waitForSelector(".rec-table"); await p.locator(".td-load").first().click();
-  ok(await no() === "CKFZCO/PI/1125/26-27" && await p.locator("#egypt").isChecked() && await p.locator("#goodsBody tr").count() === 2, "record loads back into the form");
-  await p.click("[data-kind=invoice]"); await p.waitForFunction(() => document.getElementById("invNo").value === "CKFZCO/002/26-27"); ok(await p.locator("#piNo").inputValue() === "CKFZCO/PI/1125/26-27", "proforma to invoice: new number, proforma reference kept");
+  ok(await no() === "CKFZCO/PI/1126/26-27" && await p.locator("#egypt").isChecked() && await p.locator("#goodsBody tr").count() === 2, "record loads back into the form");
+  await p.click("[data-kind=invoice]"); await p.waitForFunction(() => document.getElementById("invNo").value === "CKFZCO/002/26-27"); ok(await p.locator("#piNo").inputValue() === "CKFZCO/PI/1126/26-27", "proforma to invoice: new number, proforma reference kept");
 
   // Quotation, consignee options, hostile text
   await p.click("[data-kind=quotation]"); await p.waitForFunction(() => document.getElementById("invNo").value === "CKFZCO/QT/001/26-27");

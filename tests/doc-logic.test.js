@@ -12,6 +12,8 @@ test("year label changes in January, not April", () => {
 test("numbers continue after the ones issued by hand, then restart each year", () => {
   assert.equal(L.nextNumber("invoice", "26-27", 0), "CKFZCO/002/26-27");
   assert.equal(L.nextNumber("invoice", "26-27", 2), "CKFZCO/003/26-27");
+  assert.equal(L.nextNumber("proforma", "26-27", 0), "CKFZCO/PI/1126/26-27");
+  assert.equal(L.nextNumber("proforma", "27-28", 0), "CKFZCO/PI/001/27-28");
   assert.equal(L.nextNumber("quotation", "26-27", 0), "CKFZCO/QT/001/26-27");
 });
 test("commercial invoice example: 44 MT at $550, AED at 3.6725", () => {
@@ -44,12 +46,11 @@ test("units", () => {
   assert.equal(L.goodsKg([{ qty: 5, unit: "BAGS" }]), null);
   assert.deepEqual(L.qtyTotals([{ qty: .1, unit: "MT" }, { qty: .2, unit: "MT" }, { qty: 3, unit: "BAGS" }]), [["0.3", "MT"], ["3", "BAGS"]]);
 });
-test("proformas and purchase orders are numbered by date", () => {
-  assert.equal(L.dateNumber("proforma", "2026-11-25", []), "CKFZCO/PI/1125/26-27");
-  assert.equal(L.dateNumber("purchase", "2026-11-21", []), "CKFZCO/PO/1121/26-27");
-  assert.equal(L.dateNumber("purchase", "2026-11-21", ["CKFZCO/PO/1121/26-27", "CKFZCO/PO/1121-2/26-27"]), "CKFZCO/PO/1121-3/26-27");
-  assert.equal(L.dateNumber("purchase", "2027-01-05", ["CKFZCO/PO/0105/26-27"]), "CKFZCO/PO/0105/27-28");
-  assert.equal(L.dateNumber("purchase", "", []), "");
+test("purchase orders are numbered by date", () => {
+  assert.equal(L.purchaseNumber("2026-11-21", []), "CKFZCO/PO/1121/26-27");
+  assert.equal(L.purchaseNumber("2026-11-21", ["CKFZCO/PO/1121/26-27", "CKFZCO/PO/1121-2/26-27"]), "CKFZCO/PO/1121-3/26-27");
+  assert.equal(L.purchaseNumber("2027-01-05", ["CKFZCO/PO/0105/26-27"]), "CKFZCO/PO/0105/27-28");
+  assert.equal(L.purchaseNumber("", []), "");
 });
 test("dates and validity", () => {
   assert.equal(L.longDate("2026-01-09"), "09TH JANUARY, 2026");
