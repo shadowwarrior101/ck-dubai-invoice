@@ -27,7 +27,7 @@
 </div>
 
 <nav>
-  <div class="nl"><div class="nl-info"><span class="brand"></span><div class="sub" style="margin-top:5px">Invoice, Packing List &amp; Quotation Generator — Dubai</div></div></div>
+  <div class="nl"><div class="nl-info"><span class="brand"></span><div class="sub" style="margin-top:5px">Invoice, Quotation &amp; Purchase Order Generator — Dubai</div></div></div>
   <div class="nav-actions">
     <button class="nav-btn" onclick="openDrafts()">&#128193; Drafts</button>
     <button class="nav-btn" onclick="cloneDoc()" title="Keep everything on the form, with a new number and today's date">&#8662; Clone as New</button>
@@ -44,6 +44,7 @@
       <button class="dt-btn active" data-kind="invoice">&#128196; Invoice</button>
       <button class="dt-btn" data-kind="proforma">&#128221; Proforma</button>
       <button class="dt-btn" data-kind="quotation">&#128203; Quotation</button>
+      <button class="dt-btn" data-kind="purchase">&#128722; Purchase Order</button>
       <button class="dt-btn" data-kind="letter">&#9993; Official Letter</button>
     </div>
     <label class="seal-tgl" title="Untick to print a blank space for stamping and signing by hand">
@@ -54,7 +55,7 @@
   <div id="wizard">
   <div class="prog">
     <div class="stp on" onclick="go(0)">① Document Details</div>
-    <div class="stp" onclick="go(1)">② Buyer &amp; Ports</div>
+    <div class="stp" onclick="go(1)" data-po="② Supplier &amp; Ports">② Buyer &amp; Ports</div>
     <div class="stp" onclick="go(2)">③ Goods</div>
     <div class="stp" onclick="go(3)" id="stp3">④ Packing &amp; Generate</div>
   </div>
@@ -71,11 +72,11 @@
             <input class="mono" type="number" min="1" max="999" step="1" id="validDays" data-f value="30"/><small class="hint" id="validityNote"></small></div>
           <div class="f"><label for="ctType">Container Type</label>
             <input id="ctType" data-f list="ctType-options" autocomplete="off" value="FCL 40 FT."/>
-            <datalist id="ctType-options"><option value="FCL 40 FT."><option value="FCL 20 FT."><option value="FCL 40 HC FT."><option value="FCL 40 FT. X 3"><option value="LCL"></datalist></div>
+            <datalist id="ctType-options"><option value="FCL 40 FT."><option value="FCL 20 FT."><option value="FCL 40 HC FT."><option value="FCL 40 HC."><option value="FCL 40 FT. X 3"><option value="LCL"></datalist></div>
         </div>
         <div class="g4 mt">
-          <div class="f"><label for="poNo">Purchase Order #</label><input id="poNo" data-f/></div>
-          <div class="f"><label for="poDate">PO Date</label><input type="date" id="poDate" data-f/></div>
+          <div class="f" data-for="invoice proforma quotation"><label for="poNo">Purchase Order #</label><input id="poNo" data-f/></div>
+          <div class="f" data-for="invoice proforma quotation"><label for="poDate">PO Date</label><input type="date" id="poDate" data-f/></div>
           <div class="f"><label for="ctNo">Contract Number</label><input id="ctNo" data-f/></div>
           <div class="f"><label for="ctDate">Contract Date</label><input type="date" id="ctDate" data-f/></div>
         </div>
@@ -83,7 +84,7 @@
           <div class="f"><label for="currency">Currency <span>*</span></label>
             <select id="currency" data-f><option value="USD">USD — US Dollar</option><option value="AED">AED — UAE Dirham</option><option value="EUR">EUR — Euro</option><option value="GBP">GBP — Pound Sterling</option></select></div>
           <div class="f" id="exRateField"><label for="exRate">Exchange Rate to AED</label><input class="mono" id="exRate" data-f inputmode="decimal" value="3.6725"/><small class="hint" id="exNote"></small></div>
-          <div class="f"><label for="inco">Inco Terms <span>*</span></label>
+          <div class="f"><label for="inco"><b data-po="Delivery Terms">Inco Terms</b> <span>*</span></label>
             <input id="inco" data-f list="inco-options" placeholder="e.g. CFR JEBEL ALI" autocomplete="off"/>
             <datalist id="inco-options"><option value="EXW "><option value="FCA "><option value="FAS "><option value="FOB "><option value="CFR "><option value="CIF "><option value="CPT "><option value="CIP "><option value="DAP "><option value="DPU "><option value="DDP "></datalist></div>
           <div class="f"><label for="payTerms">Payment Terms</label>
@@ -94,7 +95,7 @@
               <option value="IRREVOCABLE LETTER OF CREDIT AT SIGHT"><option value="LC AT 30 DAYS SIGHT"><option value="LC AT 60 DAYS SIGHT">
               <option value="TT WITHIN 30 DAYS OF SHIPMENT"><option value="CASH AGAINST DOCUMENTS (CAD)"></datalist></div>
         </div>
-        <div class="sl">Proforma &amp; LC details (optional, printed only if filled)</div>
+        <div class="sl" data-po="LC details (optional, printed only if filled)">Proforma &amp; LC details (optional, printed only if filled)</div>
         <div class="g4">
           <div class="f" data-for="invoice quotation"><label for="piNo">Proforma Invoice No.</label><input class="mono" id="piNo" data-f/></div>
           <div class="f" data-for="invoice quotation"><label for="piDate">Proforma Dated</label><input type="date" id="piDate" data-f/></div>
@@ -102,27 +103,29 @@
           <div class="f"><label for="lcDate">LC Date</label><input type="date" id="lcDate" data-f/></div>
           <div class="f s2"><label for="lcBank">LC Issuing Bank</label><input id="lcBank" data-f/></div>
         </div>
+        <div data-for="invoice proforma quotation">
         <div class="sl">Bank details</div>
         <div class="f" style="max-width:340px;margin-bottom:12px"><label for="bankShow">Accounts to print</label>
           <select id="bankShow" data-f><option value="both">Both accounts (USD and AED)</option><option value="USD">USD account only</option><option value="AED">AED account only</option><option value="none">Don't print bank details</option></select></div>
         <div class="bank-grid" id="bankPreview"></div>
+        </div>
       </div>
     </div>
-    <div class="br"><span></span><button class="btn bp" onclick="go(1)">Next: Buyer &amp; Ports →</button></div>
+    <div class="br"><span></span><button class="btn bp" onclick="go(1)" data-po="Next: Supplier &amp; Ports →">Next: Buyer &amp; Ports →</button></div>
   </div>
 
   <!-- STEP 2 -->
   <div id="s1" hidden>
     <div class="card">
-      <div class="ch"><div class="ci">🚢</div><h2>Buyer, Consignee &amp; Ports</h2></div><div class="ch-accent"></div>
+      <div class="ch"><div class="ci">🚢</div><h2 data-po="Supplier &amp; Ports">Buyer, Consignee &amp; Ports</h2></div><div class="ch-accent"></div>
       <div class="cb">
         <div class="ab-panel">
           <h4>Address Book</h4>
-          <div class="ab-row"><select id="abSelect" class="ab-select" aria-label="Saved buyers"></select>
+          <div class="ab-row"><select id="abSelect" class="ab-select" aria-label="Saved companies"></select>
             <button class="ab-btn load" onclick="loadAddress()">Load</button><button class="ab-btn del" onclick="deleteAddress()">Delete</button></div>
-          <div class="ab-row"><input id="abLabel" class="ab-name-input" aria-label="Name for this buyer" placeholder="Name to save this buyer under"/><button class="ab-btn save" onclick="saveAddress()">Save Current Buyer</button></div>
+          <div class="ab-row"><input id="abLabel" class="ab-name-input" aria-label="Name for this company" placeholder="Name to save this company under"/><button class="ab-btn save" onclick="saveAddress()">Save Company</button></div>
         </div>
-        <div class="sl">Bill to</div>
+        <div class="sl" data-po="Supplier">Bill to</div>
         <div class="g2">
           <div class="f"><label for="buyerName">Company Name <span>*</span></label><input id="buyerName" data-f data-ab/></div>
           <div class="f"><label for="buyerAddr">Address</label><textarea id="buyerAddr" data-f data-ab></textarea></div>
@@ -139,11 +142,12 @@
           <div class="f"><label for="buyerTax">Tax Number</label><input class="mono" id="buyerTax" data-f data-ab/></div>
           <div class="f"><label for="agent">Agent / Distributor</label><input id="agent" data-f data-ab placeholder="Optional"/></div>
         </div>
-        <label class="chk"><input type="checkbox" id="egypt" data-f data-ab/> Shipment to Egypt (NAFEZA)</label>
+        <label class="chk" data-for="invoice proforma quotation"><input type="checkbox" id="egypt" data-f data-ab/> Shipment to Egypt (NAFEZA)</label>
         <div class="g2" id="egyptRow" hidden>
           <div class="f"><label for="acidNo">ACID Number</label><input class="mono" id="acidNo" data-f/><small class="hint">Prints with a blank space until you have it.</small></div>
           <div class="f"><label for="exporterCountry">Foreign Exporter Country</label><input id="exporterCountry" data-f/></div>
         </div>
+        <div data-for="invoice proforma quotation">
         <div class="sl">Consignee &amp; notify party</div>
         <div class="g3">
           <div class="f"><label for="consigneeType">Consignee</label>
@@ -151,13 +155,14 @@
           <div class="f" id="consigneeField" hidden><label for="consignee">Consignee Name &amp; Address</label><textarea id="consignee" data-f data-ab></textarea></div>
           <div class="f"><label for="notify">Notify Party</label><textarea id="notify" data-f data-ab placeholder="Optional: name and address"></textarea></div>
         </div>
+        </div>
         <div class="sl">Origin &amp; ports</div>
         <div class="g3">
           <div class="f"><label for="coo">Country of Origin of Goods</label><input id="coo" data-f placeholder="e.g. VIETNAM"/></div>
           <div class="f"><label>Port of Loading</label>
             <button type="button" class="port-trigger placeholder-text" id="pol-trigger" data-port="pol">Search ports…</button><input type="hidden" id="pol" data-f data-ab/>
             <input id="polManual" data-f data-ab aria-label="Port of loading, typed" placeholder="Or type a port"/></div>
-          <div class="f"><label>Port of Discharge <span>*</span></label>
+          <div class="f"><label>Port of Discharge <span data-for="invoice proforma quotation">*</span></label>
             <button type="button" class="port-trigger placeholder-text" id="pod-trigger" data-port="pod">Search ports…</button><input type="hidden" id="pod" data-f data-ab/>
             <input id="podManual" data-f data-ab aria-label="Port of discharge, typed" placeholder="Or type a port"/></div>
         </div>
@@ -203,8 +208,8 @@
         </div>
       </div>
     </div>
-    <div class="card" data-for="proforma quotation">
-      <div class="ch"><div class="ci">📄</div><h2>Weights, Lead Time &amp; Freight</h2></div><div class="ch-accent"></div>
+    <div class="card" data-for="proforma quotation purchase">
+      <div class="ch"><div class="ci">📄</div><h2 data-po="Weights, Delivery &amp; Terms">Weights, Lead Time &amp; Freight</h2></div><div class="ch-accent"></div>
       <div class="cb">
         <div class="g4">
           <div class="f"><label for="wtUnit">Weight Unit</label><select id="wtUnit" data-f><option>KGS</option><option>MT</option><option>LBS</option></select></div>
@@ -212,7 +217,13 @@
           <div class="f"><label for="netWt">Net Weight</label><input class="mono" id="netWt" data-f placeholder="e.g. 84,000.00"/></div>
           <div class="f"><label for="leadTime">Production Lead Time</label><input id="leadTime" data-f placeholder="e.g. 35-40 DAYS"/></div>
         </div>
-        <div class="g4 mt">
+        <p class="hint bad mt" id="wtNote" role="status"></p>
+        <div class="g2 mt" data-for="purchase">
+          <div class="f"><label for="schedule">Delivery Schedule</label><textarea id="schedule" data-f placeholder="e.g. 3 CONTAINERS EVERY MONTH IN 4 MONTHS"></textarea></div>
+          <div class="f"><label for="terms">Terms &amp; Conditions (one per line)</label><textarea id="terms" data-f rows="4">120 days Quality Warranty from the date of dispatch
+Third party testing mandatory under manufacturer's scope at the factory.</textarea></div>
+        </div>
+        <div class="g4 mt" data-for="proforma quotation">
           <div class="f"><label for="ofCarrier">Freight Carrier</label><input id="ofCarrier" data-f placeholder="Optional"/></div>
           <div class="f"><label for="ofRate">Freight Rate</label><input id="ofRate" data-f placeholder="Optional"/></div>
           <div class="f"><label for="ofTransit">Transit Time</label><input id="ofTransit" data-f placeholder="Optional"/></div>

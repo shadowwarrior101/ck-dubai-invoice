@@ -3,7 +3,7 @@
 const L = Logic, esc = Docs.esc;
 const $ = id => document.getElementById(id);
 const val = id => $(id).value;
-const KINDS = { invoice: "Commercial Invoice", proforma: "Proforma Invoice", quotation: "Quotation" };
+const KINDS = { invoice: "Commercial Invoice", proforma: "Proforma Invoice", quotation: "Quotation", purchase: "Purchase Order" };
 
 let kind = "invoice", step = 0, settings = {};
 let goodsRows = [newGoods("STEAM ACTIVATED CARBON")], packRows = [newPack("STEAM ACTIVATED CARBON")];
@@ -47,8 +47,8 @@ function restore(d) {
   packRows = d.packRows?.length ? structuredClone(d.packRows) : [newPack()];
   autoNo = "";                        // the restored number is kept
   if (d.letter) { fields("[data-l]").forEach(el => write(el, d.letter[el.id] ?? "")); $("ltrBody").innerHTML = sanitizeRichText(d.letter.body); }
+  drawGoods(); drawPack();            // before setKind, which reads the new rows
   setKind(d.kind in KINDS || d.kind === "letter" ? d.kind : "invoice");
-  drawGoods(); drawPack(); refresh();
 }
 
 function setKind(k) {
@@ -58,7 +58,9 @@ function setKind(k) {
   $("wizard").hidden = k === "letter";
   if (k === "letter") return;
   fields("[data-for]").forEach(el => { el.hidden = !el.dataset.for.split(" ").includes(k); });
-  $("noLabel").firstChild.textContent = k === "quotation" ? "Quotation Number " : k === "proforma" ? "Proforma Number " : "Invoice Number ";
+  // Wording that differs on a purchase order.
+  fields("[data-po]").forEach(el => { el.dataset.other ??= el.textContent; el.textContent = k === "purchase" ? el.dataset.po : el.dataset.other; });
+  $("noLabel").firstChild.textContent = k === "quotation" ? "Quotation Number " : k === "purchase" ? "Order Number " : k === "proforma" ? "Proforma Number " : "Invoice Number ";
   $("stp3").textContent = k === "invoice" ? "④ Packing & Generate" : "④ Weights & Generate";
   $("genBtn").textContent = genLabel();
   suggestNumber(); refresh();
@@ -66,7 +68,7 @@ function setKind(k) {
 // Switching a loaded document to another type (proforma accepted, now invoice
 // it) moves it to that type's number series and keeps the proforma reference.
 function switchKind(k) {
-  const no = val("invNo"), series = (no.match(/^CKFZCO\/(PI\/|QT\/)?\d+\/\d\d-\d\d$/) || [])[0] && (no.includes("/PI/") ? "proforma" : no.includes("/QT/") ? "quotation" : "invoice");
+  const no = val("invNo"), series = (no.match(/^CKFZCO\/(PI\/|QT\/|PO\/)?\d+(-\d+)?\/\d\d-\d\d$/) || [])[0] && (no.includes("/PI/") ? "proforma" : no.includes("/PO/") ? "purchase" : no.includes("/QT/") ? "quotation" : "invoice");
   const moved = k !== "letter" && series && series !== k;
   if (moved && no !== autoNo && series === "proforma" && k === "invoice" && !val("piNo")) { $("piNo").value = no; $("piDate").value = val("invDate"); }
   setKind(k);
@@ -76,11 +78,11 @@ function genLabel() { return "⤓ Download " + (kind === "invoice" ? "Invoice + 
 
 // Everything on the page that depends on other fields.
 function refresh() {
-  const cur = val("currency"), total = L.linesTotal(goodsRows), aed = L.aedTotal(total, cur, val("exRate"));
+  const cur = val("currency"), total = L.linesTotal(goodsRows), po = kind === "purchase", aed = po ? null : L.aedTotal(total, cur, val("exRate"));
   fields(".cur").forEach(el => { el.textContent = cur; });
-  $("exRateField").hidden = cur === "AED";
+  $("exRateField").hidden = po || cur === "AED";
   $("exNote").textContent = L.num(val("exRate")) > 0 ? "Prints a total in AED." : "Leave blank for no AED total.";
-  $("egyptRow").hidden = !$("egypt").checked;
+  $("egyptRow").hidden = po || !$("egypt").checked;
   $("consigneeField").hidden = val("consigneeType") !== "named";
   const v = L.validityText(val("validDays"), val("invDate"));
   $("validityNote").textContent = v || "Whole days, 1 to 999.";
@@ -98,12 +100,13 @@ function refresh() {
   $("packNote").className = "hint mt" + (off || light ? " bad" : "");
   $("packNote").textContent = `Total: ${L.qty(t.bags)} packages, net ${L.money(t.net)} kg, gross ${L.money(t.gross)} kg.`
     + (off ? ` The invoice says ${L.money(kg)} kg. Please check.` : "") + (light ? " Gross is less than net. Please check." : "");
+  $("wtNote").textContent = L.num(val("netWt")) > 0 && L.num(val("grossWt")) > 0 && L.num(val("grossWt")) < L.num(val("netWt")) ? "Gross weight is less than net weight. Please check." : "";
   if (step === 3) summary(total, aed);
 }
 function summary(total, aed) {
   const box = (t, h) => `<div class="sb"><h4>${t}</h4><p>${h}</p></div>`;
   $("summaryGrid").innerHTML = box(KINDS[kind], `<strong>${esc(val("invNo"))}</strong><br>${L.longDate(val("invDate"))}`)
-    + box("Bill to", esc(val("buyerName")) + "<br>" + esc(val("buyerTax"))) + box("Route", esc(port("pol") || "—") + " → " + esc(port("pod") || "—"))
+    + box(kind === "purchase" ? "Supplier" : "Bill to", esc(val("buyerName")) + "<br>" + esc(val("buyerTax"))) + box("Route", esc(port("pol") || "—") + " → " + esc(port("pod") || "—"))
     + box("Goods", L.qtyTotals(goodsRows).map(q => q[0] + " " + esc(q[1])).join(", "));
   $("summNo").textContent = "Total"; $("summTotal").textContent = Docs.cash(total, val("currency"));
   $("summAed").textContent = aed == null ? "" : Docs.cash(aed, "AED");
@@ -125,13 +128,13 @@ function problem(n) {
   if (n === 0) {
     if (!val("invNo").trim()) return ["Enter the document number", "invNo"];
     if (!val("invDate")) return ["Enter the date", "invDate"];
-    if (kind !== "invoice" && !L.validityText(val("validDays"), val("invDate"))) return ["Enter the validity in days (1 to 999)", "validDays"];
-    if (!val("inco").trim()) return ["Enter the Inco terms", "inco"];
-    if (val("currency") !== "AED" && val("exRate").trim() && !/^\d+(\.\d+)?$/.test(val("exRate").trim())) return ["The exchange rate must be a number", "exRate"];
+    if (["proforma", "quotation"].includes(kind) && !L.validityText(val("validDays"), val("invDate"))) return ["Enter the validity in days (1 to 999)", "validDays"];
+    if (!val("inco").trim()) return [kind === "purchase" ? "Enter the delivery terms" : "Enter the Inco terms", "inco"];
+    if (kind !== "purchase" && val("currency") !== "AED" && val("exRate").trim() && !/^\d+(\.\d+)?$/.test(val("exRate").trim())) return ["The exchange rate must be a number", "exRate"];
   }
   if (n === 1) {
-    if (!val("buyerName").trim()) return ["Enter the buyer's company name", "buyerName"];
-    if (!port("pod")) return ["Choose or type the port of discharge", "podManual"];
+    if (!val("buyerName").trim()) return [`Enter the ${kind === "purchase" ? "supplier" : "buyer"}'s company name`, "buyerName"];
+    if (kind !== "purchase" && !port("pod")) return ["Choose or type the port of discharge", "podManual"];
   }
   if (n === 2) {
     if (!goodsRows.some(r => !L.isCharge(r))) return ["Add at least one item"];
@@ -195,9 +198,10 @@ async function suggestNumber(force) {
   const year = L.yearLabel(val("invDate") || todayISO()), series = kind, job = ++numberJob;
   $("invNo").value = autoNo = "";
   try {
-    const last = await DocStore.maxSeq(series, L.PREFIX[series], year);
+    const next = series === "purchase" ? L.purchaseNumber(val("invDate") || todayISO(), await DocStore.numbers(series, L.PREFIX[series]))
+      : L.nextNumber(series, year, await DocStore.maxSeq(series, L.PREFIX[series], year));
     if (job !== numberJob || val("invNo")) return;            // superseded, or typed meanwhile
-    $("invNo").value = autoNo = L.nextNumber(series, year, last); refresh();
+    $("invNo").value = autoNo = next; refresh();
   } catch (e) { toast(e.message + ". Type the number yourself.", true); }
 }
 $("invDate").addEventListener("change", () => suggestNumber());   // a new year has its own numbers
@@ -205,7 +209,7 @@ $("invNo").addEventListener("change", e => { e.target.value = e.target.value.tri
 $("currency").addEventListener("change", e => { $("exRate").value = e.target.value === "USD" ? DEFAULTS.exRate : ""; refresh(); });
 
 function cloneDoc() {
-  if (kind === "letter") { toast("Clone works on invoices, proformas and quotations", true); return; }
+  if (kind === "letter") { toast("Clone works on every document except letters", true); return; }
   $("invDate").value = todayISO(); suggestNumber(true); show(0); toast("Copied with a new number and today's date");
 }
 
@@ -248,14 +252,14 @@ function saveDraft() {
 function loadDraft(i) { const d = store.get("drafts", [])[i]; restore(d.data); paintPorts(); show(0); closeModals(); toast("Loaded: " + d.name); }
 function deleteDraft(i) { const a = store.get("drafts", []); if (!confirm(`Delete draft "${a[i].name}"?`)) return; a.splice(i, 1); store.set("drafts", a); drawDrafts(); }
 
-function drawBook() { $("abSelect").innerHTML = '<option value="">— Saved buyers —</option>' + store.get("book", []).map((e, i) => `<option value="${i}">${esc(e.label)}</option>`).join(""); }
+function drawBook() { $("abSelect").innerHTML = '<option value="">— Saved companies —</option>' + store.get("book", []).map((e, i) => `<option value="${i}">${esc(e.label)}</option>`).join(""); }
 function saveAddress() {
-  const label = val("abLabel").trim(); if (!label) { toast("Enter a name for this buyer first", true); return; }
+  const label = val("abLabel").trim(); if (!label) { toast("Enter a name for this company first", true); return; }
   const entry = { label, data: Object.fromEntries(fields("[data-ab]").map(el => [el.id, read(el)])) };
   const book = store.get("book", []).filter(e => e.label !== label); book.push(entry); book.sort((a, b) => a.label.localeCompare(b.label));
   store.set("book", book); drawBook(); toast("Saved: " + label);
 }
-function pickedAddress() { const e = store.get("book", [])[val("abSelect")]; if (!e || val("abSelect") === "") { toast("Choose a saved buyer first", true); return null; } return e; }
+function pickedAddress() { const e = store.get("book", [])[val("abSelect")]; if (!e || val("abSelect") === "") { toast("Choose a saved company first", true); return null; } return e; }
 function loadAddress() { const e = pickedAddress(); if (!e) return; fields("[data-ab]").forEach(el => write(el, e.data[el.id] ?? DEFAULTS[el.id])); $("abLabel").value = e.label; paintPorts(); refresh(); toast("Loaded: " + e.label); }
 function deleteAddress() { const e = pickedAddress(); if (!e || !confirm(`Delete "${e.label}" from the address book?`)) return; store.set("book", store.get("book", []).filter(x => x.label !== e.label)); drawBook(); }
 
@@ -296,11 +300,11 @@ async function makePDF(gmailUrl) {
 // ── Email ──────────────────────────────────────────────────────────────────
 function openEmail() {
   if (firstProblem(3)) return;
-  const d = formData(), what = kind === "invoice" ? "commercial invoice and packing list" : KINDS[kind].toLowerCase(), c = settings.contact || {};
+  const po = kind === "purchase", d = formData(), what = kind === "invoice" ? "commercial invoice and packing list" : KINDS[kind].toLowerCase(), c = settings.contact || {};
   $("emailTo").value = d.buyerEmail;
-  $("emailSubject").value = `${KINDS[kind]} ${d.invNo} — Carbon King FZCO` + (d.poNo.trim() ? ` | PO ${d.poNo.trim()}` : "");
-  $("emailBody").value = `Dear ${d.buyerAttn.trim() || d.buyerName.trim()},\n\nPlease find attached our ${what}.\n\n  Number : ${d.invNo}\n  Amount : ${Docs.cash(L.linesTotal(goodsRows), d.currency)}\n  Route  : ${d.polText ? d.polText + " to " : ""}${d.podText}\n\n`
-    + (kind === "quotation" ? "We look forward to your confirmation." : "Kindly confirm receipt and arrange payment as per the agreed terms.")
+  $("emailSubject").value = `${KINDS[kind]} ${d.invNo} — Carbon King FZCO` + (d.poNo.trim() && !po ? ` | PO ${d.poNo.trim()}` : "");
+  $("emailBody").value = `Dear ${d.buyerAttn.trim() || d.buyerName.trim()},\n\nPlease find attached our ${what}.\n\n  Number : ${d.invNo}\n  Amount : ${Docs.cash(L.linesTotal(goodsRows), d.currency)}\n${[d.polText, d.podText].some(Boolean) ? `  Route  : ${[d.polText, d.podText].filter(Boolean).join(" to ")}\n` : ""}\n`
+    + (po ? "Kindly confirm the order and share the expected dispatch dates." : kind === "quotation" ? "We look forward to your confirmation." : "Kindly confirm receipt and arrange payment as per the agreed terms.")
     + `\n\nWarm regards,\nCarbon King FZCO\nDubai Silicon Oasis, Dubai, UAE` + (c.email ? "\nEmail: " + c.email : "") + (c.phone ? "\nTel: " + c.phone : "");
   $("emailModal").classList.add("open");
 }
@@ -345,8 +349,8 @@ async function showRecords() {
 const when = iso => new Date(iso).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 function drawRecords() {
   $("recCount").textContent = records.length + " record" + (records.length === 1 ? "" : "s");
-  $("recBody").innerHTML = !records.length ? '<div class="rec-empty">No records yet. Every invoice, proforma and quotation you download is listed here.</div>'
-    : `<table class="rec-table"><thead><tr><th>Number</th><th>Date</th><th>Type</th><th>Buyer</th><th style="text-align:right">Amount</th><th>Loading</th><th>Discharge</th><th>Saved</th><th>By</th><th></th></tr></thead><tbody>`
+  $("recBody").innerHTML = !records.length ? '<div class="rec-empty">No records yet. Every invoice, proforma, quotation and purchase order you download is listed here.</div>'
+    : `<table class="rec-table"><thead><tr><th>Number</th><th>Date</th><th>Type</th><th>Buyer / Supplier</th><th style="text-align:right">Amount</th><th>Loading</th><th>Discharge</th><th>Saved</th><th>By</th><th></th></tr></thead><tbody>`
     + records.map(r => `<tr><td class="td-no">${esc(r.invNo)}</td><td style="white-space:nowrap">${esc(r.invDate.split("-").reverse().join("."))}</td><td><span class="td-type ${esc(r.docType)}">${esc(r.docType)}</span></td><td>${esc(r.buyer)}</td><td class="td-amt">${esc(r.currency)} ${L.money(r.amount)}</td><td>${esc(r.pol || "—")}</td><td>${esc(r.pod || "—")}</td><td style="white-space:nowrap">${when(r.createdAt)}</td><td>${esc(r.createdBy)}</td>
       <td style="white-space:nowrap"><button class="td-load" onclick="loadRecord('${esc(r.id)}')" title="Load into the form" aria-label="Load">&#8635;</button>${r.mine ? `<button class="td-del" onclick="deleteRecord('${esc(r.id)}')" title="Delete" aria-label="Delete">&#10005;</button>` : ""}</td></tr>`).join("") + "</tbody></table>";
 }
@@ -367,7 +371,7 @@ async function clearMine() {
 function exportRows() {
   // A leading = + - @ would run as a formula in Excel.
   const safe = v => typeof v === "string" && /^[=+\-@]/.test(v) ? "'" + v : v;
-  return [["Number", "Date", "Type", "Buyer", "Amount", "Currency", "Port of Loading", "Port of Discharge", "Items", "Saved", "By"],
+  return [["Number", "Date", "Type", "Buyer / Supplier", "Amount", "Currency", "Port of Loading", "Port of Discharge", "Items", "Saved", "By"],
     ...records.map(r => [r.invNo, r.invDate, r.docType, r.buyer, r.amount, r.currency, r.pol, r.pod, r.items, when(r.createdAt), r.createdBy].map(safe))];
 }
 const exportName = ext => `CKFZCO_Records_${todayISO()}.${ext}`;

@@ -10,8 +10,8 @@ const STAMP = fs.existsSync(stampFile) ? "data:image/png;base64," + fs.readFileS
 const bank = c => ({ currency: c, rows: [["Account holder name", "CARBON KING - FZCO"], ["Bank name", "TEST BANK"], ["Account number", "000" + c], ["IBAN", "AE00TEST" + c]] });
 const MOCK = `(()=>{const db={ckd_settings:[{key:"banks",value:${JSON.stringify([bank("USD"), bank("AED")])}},{key:"stamp",value:${JSON.stringify(STAMP)}}],ckd_documents:JSON.parse(sessionStorage.db||"[]")};
 const save=()=>sessionStorage.db=JSON.stringify(db.ckd_documents);window.__db=db;
-const q=t=>{let op="select",f=[],row;const o={select(){return o},order(){return o},range(){return o},insert(r){op="insert";row=r;return o},delete(){op="delete";return o},eq(k,v){f.push([k,v]);return o},
-then(res){let data=db[t].filter(r=>f.every(([k,v])=>r[k]===v)),error=null,count=data.length;
+const q=t=>{let op="select",f=[],likes=[],row;const o={select(){return o},order(){return o},range(){return o},insert(r){op="insert";row=r;return o},delete(){op="delete";return o},eq(k,v){f.push([k,v]);return o},like(k,v){likes.push([k,v.slice(0,-1)]);return o},
+then(res){let data=db[t].filter(r=>f.every(([k,v])=>r[k]===v)&&likes.every(([k,v])=>r[k].startsWith(v))),error=null,count=data.length;
 if(op==="insert"){if(window.__fail){error=window.__fail}else{db[t].unshift({id:crypto.randomUUID(),created_by:"u1",created_by_email:"me@example.com",created_at:new Date().toISOString(),...row});save()}}
 if(op==="delete"){db[t]=db[t].filter(r=>!data.includes(r));save()}res({data,error,count})}};return o};
 window.supabase={createClient:()=>({auth:{getSession:async()=>({data:{session:sessionStorage.out?null:{user:{id:"u1",email:"me@example.com"}}}}),signOut:async()=>{sessionStorage.out=1},signInWithOtp:async()=>({}),verifyOtp:async({token})=>token==="123456"?(delete sessionStorage.out,{}):{error:{message:"Token has expired or is invalid"}}},
@@ -152,7 +152,35 @@ const TYPES = { ".js": "text/javascript", ".css": "text/css", ".html": "text/htm
   // Preview, phone width
   await p.evaluate(() => showPreview()); await p.waitForTimeout(800); await p.screenshot({ path: path.join(OUT, "preview.png") }); await p.evaluate(() => closeModals());
   await p.setViewportSize({ width: 390, height: 800 }); await p.evaluate(() => show(0)); ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "no sideways scroll on a phone"); await p.screenshot({ path: path.join(OUT, "phone.png") });
+  noErrors(); }, async () => {
+  const { p, ok, set, cell, toast, gen, has, noErrors, no } = await open(); await p.waitForSelector("#authGate", { state: "hidden" });
+  // Purchase order from the sample PDF
+  await p.waitForFunction(() => document.getElementById("invNo").value);
+  await p.click("[data-kind=purchase]"); await set({ invDate: "2026-11-21" });
+  await p.waitForFunction(() => document.getElementById("invNo").value === "CKFZCO/PO/1121/26-27"); ok(true, "order number follows the date");
+  for (const id of ["poNo", "bankShow", "exRate", "validDays"]) ok(!await p.locator("#" + id).isVisible(), id + " is not on the purchase order form");
+  await p.screenshot({ path: path.join(OUT, "po1.png"), fullPage: true });
+  await p.evaluate(() => go(1)); ok(/delivery terms/.test(await toast()), "delivery terms are required");
+  // Values left over from other document types must not print.
+  await set({ poNo: "LEFTOVER", egypt: true, acidNo: "LEFTOVER", notify: "LEFTOVER", freightNote: "LEFTOVER", ofCarrier: "LEFTOVER", piNo: "LEFTOVER" });
+  await set({ ctType: "FCL 40 HC.", inco: "FOB LOADED IN CONTAINER", payTerms: "100% TT ADVANCE" }); await p.evaluate(() => go(1));
+  ok(!await p.locator("#egypt").isVisible() && !await p.locator("#notify").isVisible(), "Egypt and notify party are hidden");
+  await p.evaluate(() => go(2)); ok(/supplier/.test(await toast()), "supplier is required");
+  await set({ buyerName: "Sample Supplier Co., Ltd", buyerAddr: "1 Example Road, Hanoi City,\nVietnam", buyerPhone: "+84 000 000000", coo: "VIETNAM", polManual: "CAT LAI, HO CHI MINH PORT, VN" });
+  await p.screenshot({ path: path.join(OUT, "po2.png"), fullPage: true });
+  await cell("goods", 0, "desc", "ACTIVATED CARBON FOR INDUSTRIAL USE; NOT FOR USE IN FOOD PRODUCTS\nSIZE 6 X 12 US MESH"); await cell("goods", 0, "qty", "336"); await cell("goods", 0, "rate", "3600");
+  await set({ tolerance: "10%", packaging: "25KGS BAGS WITHOUT PALLETS", schedule: "3 CONTAINERS EVERY MONTH IN 4 MONTHS", grossWt: "336,000", netWt: "338,688" });
+  await p.evaluate(() => go(3)); ok(await p.locator("#s3").isVisible(), "port of discharge is optional"); ok(/less than net/.test(await p.locator("#wtNote").textContent()), "gross below net is flagged");
+  await set({ grossWt: "338,688", netWt: "336,000" }); ok(!await p.locator("#wtNote").textContent(), "flag clears"); await p.screenshot({ path: path.join(OUT, "po4.png"), fullPage: true });
+  let d = await gen("purchase"); ok(d.pages === 1, "purchase order is 1 page");
+  has(d, "PURCHASE ORDER", "EXPORTER", "Sample Supplier Co., Ltd".toUpperCase(), "INVOICE NUMBER : CKFZCO/PO/1121/26-27", "21ST NOVEMBER, 2026", "DELIVERY TERMS : FOB LOADED IN CONTAINER", "$ 1,209,600.00", "DELIVERY SCHEDULE : 3 CONTAINERS", "TERMS AND CONDITIONS", "120 days Quality Warranty", "GROSS WEIGHT : 338,688 KGS");
+  ok(!/LEFTOVER|PURCHASE ORDER #|BENEFICIARY|IBAN|EXCHANGE|TOTAL IN AED|VALIDITY|SUB TOTAL|EGYPTIAN/.test(d.text), "no PO # line, bank details, AED total or leftovers");
+  await p.evaluate(() => cloneDoc()); await set({ invDate: "2026-11-21" }); await p.waitForFunction(() => document.getElementById("invNo").value === "CKFZCO/PO/1121-2/26-27"); ok(true, "second order on one day gets 1121-2");
+  await p.evaluate(() => { addCharge("OCEAN FREIGHT"); }); await cell("goods", 1, "amount", "1000"); d = await gen("purchase-freight"); has(d, "SUB TOTAL", "$ 1,210,600.00");
+  await p.evaluate(() => showRecords()); await p.waitForSelector(".td-type.purchase"); await p.locator(".td-load").nth(1).click(); ok(await no() === "CKFZCO/PO/1121/26-27" && await p.locator("#schedule").inputValue() !== "", "purchase order loads back");
+  await p.click("[data-kind=invoice]"); await p.waitForFunction(() => document.getElementById("invNo").value === "CKFZCO/002/26-27"); ok(await p.locator("[for=inco]").textContent() === "Inco Terms *" && await p.locator("#bankShow").isVisible(), "invoice wording and bank details come back");
   noErrors(); }];
+  if (process.env.ONLY) scenarios.splice(0, scenarios.length, scenarios[+process.env.ONLY]);
   await Promise.all(scenarios.map(f => f())); console.log("ok no console errors\nPDFs and screenshots: " + OUT);
   await b.close(); srv.close();
 })().catch(e => { console.error("FAILED", e); process.exit(1); });

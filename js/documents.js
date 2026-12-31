@@ -36,6 +36,8 @@ table.t{width:100%;border-collapse:collapse;font-size:10.5px;line-height:1.32}
 .box{border:1.5px solid #000;display:flex;flex-direction:column}
 .bar{padding:5px 7px;border-bottom:1.5px solid #000;font-size:11px}
 .box .in{padding:6px 7px;flex:1;min-height:23mm}
+.box .in.own{flex:none;min-height:0;padding-bottom:9px}.bar.mid{border-top:1.5px solid #000}
+.terms{margin-bottom:3mm;line-height:1.45}.terms ul{padding-left:4.5mm}
 .box .in b.nm{font-size:12px;display:block;margin-bottom:5px}
 .box .end{border-top:1px solid #aaa;padding:5px 7px;min-height:9mm;font-weight:700}
 .kv{font-weight:700}
@@ -107,8 +109,10 @@ document.fonts?Promise.race([document.fonts.ready,new Promise(function(r){setTim
   function stamp(s, o) {
     return o.seal && s.stamp ? `<img class="stamp" src="${esc(s.stamp)}" alt="">` : `<div class="stamp blank"></div>`;
   }
-  function foot(s, o) {
+  function foot(s, o, terms) {
+    const list = String(terms || "").split("\n").map(t => t.replace(/^[\s•*-]+/, "").trim()).filter(Boolean);
     return `<div class="foot"><div class="for">FOR</div>${stamp(s, o)}<div class="for">${CO}</div>`
+      + (list.length ? `<div class="terms"><b>TERMS AND CONDITIONS</b><ul>${list.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>` : "")
       + `<div class="decl"><b>DECLARATION</b><br>We declare that the above information is true and correct to the best of our knowledge.</div></div>`;
   }
 
@@ -116,6 +120,7 @@ document.fonts?Promise.race([document.fonts.ready,new Promise(function(r){setTim
   function parties(kind, d) {
     const line = (k, v) => v ? `<div class="kv">${k} : ${v}</div>` : "";
     const dated = (no, iso) => up(no) + (no && iso ? ", DT: " + iso.split("-").reverse().join("/") : "");
+    const po = kind === "purchase", egypt = d.egypt && !po;
     const numLabel = kind === "quotation" ? "QUOTATION NUMBER" : "INVOICE NUMBER";
     let left = `<b class="nm">${up(d.buyerName)}</b>${nl(d.buyerAddr)}`;
     if (d.buyerCountry.trim()) left += `<br>${up(d.buyerCountry)}`;
@@ -123,26 +128,26 @@ document.fonts?Promise.race([document.fonts.ready,new Promise(function(r){setTim
     if (d.buyerPhone.trim()) left += `<br>TEL: ${nl(d.buyerPhone)}`;
     if (d.buyerEmail.trim()) left += `<br>EMAIL: ${esc(d.buyerEmail.trim())}`;
     if (d.agent.trim()) left += `<br>AGENT: ${up(d.agent)}`;
-    if (d.consigneeType === "order") left += `<div class="sub"><b>CONSIGNEE :</b> TO THE ORDER</div>`;
-    if (d.consigneeType === "named" && d.consignee.trim()) left += `<div class="sub"><b>CONSIGNEE :</b><br>${nl(d.consignee)}</div>`;
-    if (d.notify.trim()) left += `<div class="sub"><b>NOTIFY PARTY :</b><br>${nl(d.notify)}</div>`;
+    if (!po && d.consigneeType === "order") left += `<div class="sub"><b>CONSIGNEE :</b> TO THE ORDER</div>`;
+    if (!po && d.consigneeType === "named" && d.consignee.trim()) left += `<div class="sub"><b>CONSIGNEE :</b><br>${nl(d.consignee)}</div>`;
+    if (!po && d.notify.trim()) left += `<div class="sub"><b>NOTIFY PARTY :</b><br>${nl(d.notify)}</div>`;
     const end = [];
     if (d.buyerTax.trim()) end.push(`${up(d.taxLabel)} : ${up(d.buyerTax)}`);
-    if (d.egypt) end.push(`EGYPTIAN NAFEZA ACID NO. : ${up(d.acidNo)}`);   // printed blank while pending
+    if (egypt) end.push(`EGYPTIAN NAFEZA ACID NO. : ${up(d.acidNo)}`);   // printed blank while pending
     const right = line(kind === "quotation" ? "QUOTATION DATE" : "INVOICE DATE", L.longDate(d.invDate))
-      + (kind === "invoice" ? "" : line("QUOTATION VALIDITY", L.validityText(d.validDays, d.invDate)))
-      + line("PURCHASE ORDER #", dated(d.poNo, d.poDate))
+      + (kind === "invoice" || po ? "" : line("QUOTATION VALIDITY", L.validityText(d.validDays, d.invDate)))
+      + (po ? "" : line("PURCHASE ORDER #", dated(d.poNo, d.poDate)))
       + line("CONTRACT NO.", dated(d.ctNo, d.ctDate))
-      + (kind === "proforma" ? "" : line("PROFORMA INVOICE NO.", dated(d.piNo, d.piDate)))
+      + (kind === "proforma" || po ? "" : line("PROFORMA INVOICE NO.", dated(d.piNo, d.piDate)))
       + line("LC NUMBER", dated(d.lcNo, d.lcDate))
       + line("LC ISSUING BANK", up(d.lcBank))
       + line("CONTAINER TYPE", up(d.ctType))
-      + (d.egypt ? line("FOREIGN EXPORTER COUNTRY", up(d.exporterCountry)) : "")
+      + (egypt ? line("FOREIGN EXPORTER COUNTRY", up(d.exporterCountry)) : "")
       + line("COUNTRY OF ORIGIN OF GOODS", up(d.coo))
       + line("PORT OF LOADING", up(d.polText))
       + line("PORT OF DISCHARGE", up(d.podText))
-      + line("INCO TERMS", up(d.inco));
-    return `<div class="info"><div class="box"><div class="bar">BILL TO</div><div class="in">${left}</div>${end.length ? `<div class="end">${end.join("<br>")}</div>` : ""}</div>`
+      + line(po ? "DELIVERY TERMS" : "INCO TERMS", up(d.inco));
+    return `<div class="info"><div class="box">${po ? `<div class="bar">EXPORTER</div><div class="in own"><b class="nm">${CO}</b>${ADDRESS}</div>` : ""}<div class="bar${po ? " mid" : ""}">BILL TO</div><div class="in">${left}</div>${end.length ? `<div class="end">${end.join("<br>")}</div>` : ""}</div>`
       + `<div class="box"><div class="bar">${numLabel} : ${up(d.invNo)}</div><div class="in">${right}</div>`
       + (d.payTerms.trim() ? `<div class="end">PAYMENT TERMS : ${up(d.payTerms)}</div>` : "") + `</div></div>`;
   }
@@ -162,20 +167,23 @@ document.fonts?Promise.race([document.fonts.ready,new Promise(function(r){setTim
     let body = goods.map((r, i) => `<tr class="g"><td class="sl">${i + 1}</td><td class="desc">${desc(r.desc)}</td><td class="c">${up(r.hscode)}</td>`
       + `<td class="c">${L.qty(L.num(r.qty))}</td><td class="c">${esc(L.unitName(r.unit))}</td>`
       + `<td class="r">${cash(L.num(r.rate), cur)}/${esc(L.rateUnit(r.unit))}</td><td class="r">${cash(L.lineAmount(r, rows), cur)}</td></tr>`).join("");
-    body += charges.map(r => `<tr><td class="sl"></td><td colspan="4">${L.num(r.rate) > 0 ? cash(L.num(r.rate), cur) + " x " + L.qty(L.goodsQty(rows)) : ""}</td>`
+    body += "<!--sub-->" + charges.map(r => `<tr><td class="sl"></td><td colspan="4">${L.num(r.rate) > 0 ? cash(L.num(r.rate), cur) + " x " + L.qty(L.goodsQty(rows)) : ""}</td>`
       + `<td class="tl">${nl(r.desc)}</td><td class="ta r">${cash(L.lineAmount(r, rows), cur)}</td></tr>`).join("");
 
+    const po = kind === "purchase", quote = kind === "proforma" || kind === "quotation";
+    if (po && charges.length) body = body.replace("<!--sub-->", () => `<tr><td class="sl"></td><td colspan="4"></td><td class="tl">SUB TOTAL</td><td class="ta r">${cash(L.linesTotal(goods), cur)}</td></tr>`);
     const q = L.qtyTotals(rows);
-    body += `<tr class="top"><td class="sl"></td><td>${kind === "invoice" ? "" : nl(d.freightNote)}</td><td><b>QTY TOTAL</b></td>`
+    body += `<tr class="top"><td class="sl"></td><td>${quote ? nl(d.freightNote) : ""}</td><td><b>QTY TOTAL</b></td>`
       + `<td class="c"><b>${q.map(x => x[0]).join("<br>")}</b></td><td class="c"><b>${q.map(x => esc(x[1])).join("<br>")}</b></td>`
       + `<td class="tl">TOTAL IN ${esc(cur)}</td><td class="ta r">${cash(total, cur)}</td></tr>`;
-    const aed = L.aedTotal(total, cur, d.exRate);
+    const aed = po ? null : L.aedTotal(total, cur, d.exRate);
     if (aed != null) {
       body += `<tr><td class="sl"></td><td colspan="4"><b>EXCHANGE RATE : ${SYM[cur]} 1 = DHS ${esc(String(d.exRate).trim())}</b></td>`
         + `<td class="tl">TOTAL IN AED</td><td class="ta r">${cash(aed, "AED")}</td></tr>`;
     }
     const wide = h => { body += `<tr><td class="sl"></td><td colspan="6">${h}</td></tr>`; };
     if (d.packaging.trim()) wide(`<b>PACKAGING :</b> ${nl(d.packaging)}`);
+    if (po && d.schedule.trim()) wide(`<b>DELIVERY SCHEDULE :</b> ${nl(d.schedule)}`);
     if (kind !== "invoice") {
       const w = [["GROSS WEIGHT", d.grossWt], ["NET WEIGHT", d.netWt]].filter(x => x[1].trim())
         .map(x => `<b>${x[0]} : ${up(x[1])} ${esc(d.wtUnit)}</b>`).join("<br>");
@@ -184,7 +192,7 @@ document.fonts?Promise.race([document.fonts.ready,new Promise(function(r){setTim
       else if (w || lead) wide(w || lead);
       const of = [["OCEAN FREIGHT CARRIER", d.ofCarrier], ["FREIGHT RATE", d.ofRate], ["TRANSIT TIME", d.ofTransit]]
         .filter(x => x[1].trim()).map(x => `<b>${x[0]} :</b> ${up(x[1])}`).join(" &nbsp;|&nbsp; ");
-      if (of) wide(of);
+      if (of && quote) wide(of);
     }
     body += `<tr class="top"><td class="sl"></td><td colspan="4"><b>${d.tolerance.trim() ? "TOLERANCE : " + up(d.tolerance) : ""}</b></td><td colspan="2" class="r"><b>E. &amp; OE.</b></td></tr>`;
     return `<table class="t items">${head}<tbody>${body}</tbody></table>`
@@ -210,9 +218,9 @@ document.fonts?Promise.race([document.fonts.ready,new Promise(function(r){setTim
       + `<tr class="top"><td class="sl"></td><td colspan="4"><b>${d.packTolerance.trim() ? "TOLERANCE : " + up(d.packTolerance) : ""}</b></td><td colspan="2" class="r"><b>E. &amp; OE.</b></td></tr></tbody></table>`;
   }
 
-  const TITLES = { invoice: "COMMERCIAL INVOICE", proforma: "PROFORMA INVOICE", quotation: "QUOTATION" };
+  const TITLES = { invoice: "COMMERCIAL INVOICE", proforma: "PROFORMA INVOICE", quotation: "QUOTATION", purchase: "PURCHASE ORDER" };
   function trade(kind, d, s, o) {
-    const sheets = [sheet(`<h1>${TITLES[kind]}</h1>${parties(kind, d)}${goodsTable(kind, d)}${banks(d, s)}${foot(s, o)}`)];
+    const sheets = [sheet(`<h1>${TITLES[kind]}</h1>${parties(kind, d)}${goodsTable(kind, d)}${kind === "purchase" ? "" : banks(d, s)}${foot(s, o, kind === "purchase" ? d.terms : "")}`)];
     if (kind === "invoice") sheets.push(sheet(`<h1>PACKING LIST</h1>${parties(kind, d)}${packTable(d)}${foot(s, o)}`));
     return page(`${CO} ${TITLES[kind]} ${d.invNo}`, sheets, o);
   }

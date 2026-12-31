@@ -50,9 +50,14 @@ select pg_temp.ok((select count(*) = 4 from public.ckd_documents), 'same-price r
 select pg_temp.ok(public.ckd_max_seq('proforma','CKFZCO/PI/','26-27') = 1126, 'proforma series');
 select pg_temp.ok(public.ckd_max_seq('invoice','CKFZCO/','26-27') = 2, 'invoice series ignores proformas');
 select pg_temp.ok(public.ckd_max_seq('invoice','CKFZCO/','27-28') = 0, 'new year starts empty');
+do $$ begin execute pg_temp.ins('purchase','CKFZCO/PO/1121/26-27','Supplier A',100); end $$;
+do $$ begin execute pg_temp.ins('purchase','CKFZCO/PO/1121/26-27','Supplier A',120); end $$;
+select pg_temp.refused(pg_temp.ins('purchase','CKFZCO/PO/1121/26-27','Supplier B',100), 'CKD01', 'order number used for another supplier');
+select pg_temp.refused(pg_temp.ins('other','X/1','X',1), '23514', 'unknown document type');
+select pg_temp.ok(public.ckd_max_seq('invoice','CKFZCO/','26-27') = 2, 'purchase orders do not move the invoice series');
 with d as (delete from public.ckd_documents where created_by_email = 'a@example.com' returning 1)
   select pg_temp.ok((select count(*) = 0 from d), 'cannot delete another person''s records');
 select pg_temp.refused('update public.ckd_documents set amount = 1', '42501', 'records cannot be edited');
 with d as (delete from public.ckd_documents returning 1)
-  select pg_temp.ok((select count(*) = 2 from d), 'can delete own records');
+  select pg_temp.ok((select count(*) = 4 from d), 'can delete own records');
 reset role;

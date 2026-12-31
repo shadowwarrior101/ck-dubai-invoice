@@ -108,5 +108,12 @@
     return data || 0;
   }
 
-  root.DocStore = { session, sendLoginCode, verifyCode, signOut, settings, list, insert, remove, removeAllMine, maxSeq, me: () => me };
+  // Every number recorded for a type that starts with prefix.
+  async function numbers(docType, prefix) {
+    const { data, error } = await sb.from("ckd_documents").select("doc_no").eq("doc_type", docType).like("doc_no", prefix + "%");
+    if (error) fail("Could not get the next number", error);
+    return data.map(r => r.doc_no);
+  }
+
+  root.DocStore = { session, sendLoginCode, verifyCode, signOut, settings, list, insert, remove, removeAllMine, maxSeq, numbers, me: () => me };
 })(this);

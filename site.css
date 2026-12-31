@@ -230,3 +230,5 @@ nav{background:var(--brown);padding:0 36px;display:flex;align-items:center;justi
 .auth-msg{font-size:.82rem;color:var(--muted);min-height:1.2em;margin-top:12px}.auth-msg.err{color:#B42318}
 @media(max-width:900px){nav{height:auto;padding:12px 16px;flex-wrap:wrap;gap:10px}.nav-actions{flex-wrap:wrap}.br{flex-wrap:wrap}}
 @media(max-width:680px){.bank-grid,.sg{grid-template-columns:1fr}.doc-type-bar{flex-wrap:wrap;border-radius:18px}.prog{flex-wrap:wrap;border-radius:18px}.stp{flex:1 1 45%}.cb{padding:18px 16px}}
+.rec-table .td-type.purchase{background:#EDE7F6;color:#4527A0}
+.stp b,.btn b,label b{font:inherit}
